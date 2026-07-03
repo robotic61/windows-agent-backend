@@ -33,52 +33,6 @@ async function findByComputerName(req, res) {
                 // Status 400 (Bad Request) means: The client sent invalid input.
                 message: "computerName is required"
             });
-
-            /*
-
-            In JavaScript:
-
-            if (value)
-
-            means:
-
-            if value is truthy
-
-            Most values with actual content are considered true.
-            Catches Falsy values:
-            undefined
-            ""
-            null
-
-            .trim() removes spaces from beginning and end.
-
-            Example:
-
-            "     ".trim()
-
-            becomes:
-
-            ""
-
-            (empty string)
-
-            So this catches users sending:
-
-            " "
-
-            only spaces.
-
-            Without trim:
-
-            if (!computerName)
-
-            would FAIL to catch:
-
-            "     "
-
-            because a string containing spaces is still considered TRUE in JavaScript.
-
-            */
         }
         
 
@@ -100,21 +54,10 @@ async function findByComputerName(req, res) {
         const {id, ...computer} = row;
 
         /*
-        If no rows exist:
-
-        rows = []
-
-        Then:
-
-        rows[0]
-
-        becomes:
-
-        undefined
+        If no rows exist: rows = [], Then: rows[0], becomes: undefined
         */
 
         res.status(200).json(computer);
-        // add message to all json and status 200.
 
     } catch (error) {
         res.status(500).json({
@@ -230,16 +173,6 @@ async function findComputerDetailsByComputerName(req, res) {
             });
 
         }
-            /*
-            This:
-            results["Rams"]
-
-            is EXACTLY SAME as:
-
-            results.Rams
-
-            saves the result of the transformed row into the results field as the tableName
-            */
 
 
         res.status(200).json(results);
@@ -448,7 +381,7 @@ async function saveComputer(req, res) {
 
             // await db.query(sql, insertSqlsValuesPerRow);
             // await db.query(sql);
-        }
+            }
         }
 
         // if computer exists, delete old computer row first
