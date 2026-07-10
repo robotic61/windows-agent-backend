@@ -5,12 +5,12 @@ async function getAllComputers(req, res) {
         const [rows] = await db.query(`
             SELECT * FROM Computers
         `);
-
+        
         const cleanRows = rows.map(row => {
             const {id, ...cleanRow} = row;
             return cleanRow;
         });
-
+        
         res.status(200).json(cleanRows);
         // usually auto set to status 200, but should specific so it is more clear.
 
@@ -242,218 +242,59 @@ async function saveComputer(req, res) {
                 }
                 
                 for (const field of row.fields) {
-                    if (!field.name )
-                }
-            }
-
-
-        }
-
-
-
-
-        const hasComputerTable = req.body.tables.some(table => table.tableName === "Computers");
-        // For each table, check if table.tableName is exactly "Computers".
-        /*
-        .some(...) means:
-
-        Check if at least one item in the array matches this condition. (if one true then it returns true)
-        if all returns false then hasComputerTable = false
-        */
-
-        if (!hasComputerTable) { // !false = true
-            return res.status(400).json({message: "Computers table is required"});
-        }
-
-        let comSqlInsert;
-        let tableName;
-        let insertSqls = [];
-        let insertSqlsValues = [];
-        let comSqlInsertValues = [];
-        // In standard nested loops, 
-        // the inner loop runs completely from start to finish for each single iteration of the outer loop.
-        for (const table of req.body.tables) { // iterate through each tables (for each table do this)
-            tableName = table.tableName;
-
-            if (!Array.isArray(table.rows)) {
-                return res.status(400).json({
-                    message: `${table.tableName} rows must be an array`
-                });
-            }
-            
-            for (const row of table.rows) { // iterate through each rows (for each row do this)
-                // need to do one INSERT operation for each row
-                // RESETS index for each row(after finishing constructing for each operation)
-
-                if (!Array.isArray(row.fields) || row.fields.length === 0) {
-                    return res.status(400).json({
-                        message: `${tableName} fields must be a non-empty array`
-                    });
-                }
-
-                /*
-                Valid
-
-                {
-                "tableName": "external_displays",
-                "rows": []
-                }
-
-                Invalid
-
-                {
-                "tableName": "external_displays",
-                "rows": [
-                    {
-                    "fields": []
-                    }
-                ]
-                }
-                */
-
-                let index = 0; // where we are at in the fields array
-                let insertSql = `INSERT INTO ${tableName} (`
-                
-                // resets name and values after each row
-                let names = '';
-                let values = ' VALUES (';
-                names += 'computer-id-field, ';
-                values += 'computer-id-value, ';
-
-                for (const field of row.fields) { // iterate through each fields
-
                     if (!field.name || field.name.trim() === "") {
                         return res.status(400).json({
-                            message: `${tableName} field name is required`
+                            message: `${table.tableName} field name is required`
                         });
                     }
-                    if (index === row.fields.length-1) { // for last item add ')' and no space and WHERE condition for UPDATE
-                        if (tableName !== 'Computers') {
-                            insertSqlsValues.push(field.value);
-                            names += `${field.name})`;
-                            values += '?)';
-                            insertSqlsValues.push(NaN);
-                            break;
-                        }
-                        names += `${field.name})`;
-                        values += '?)';
-                        comSqlInsertValues.push(field.value);
-                        break; // exits immediately if its the last item in the fields
-                    }
-
-                    if (tableName !== 'Computers') {
-                        insertSqlsValues.push(field.value);
-                    }
-                    else {
-                        comSqlInsertValues.push(field.value);
-                    }
-                    names += `${field.name}, `;
-                    values += '?, '
-                    // MySQL is flexible and often auto-converts strings,
-                    index++;
-                }
-                // add name THEN values to the INSERT query
-                insertSql += names;
-                insertSql += values;
-
-                // Here is after finish constructing the sql
-                // only include the sql thats not Computers table into sqls array list.
-                if(tableName === 'Computers') { // seperate out the comSql INSERT sql
-                    comSqlInsert = insertSql;
-                }
-                else {
-                    insertSqls.push(insertSql); 
                 }
             }
         }
 
-        // comSql does not need to input id field and value so we remove them.
-        comSqlInsert = comSqlInsert.replace('computer-id-field, ', '');
-        comSqlInsert = comSqlInsert.replace('computer-id-value, ', '');
+        // check if computer exists
 
+        const [computerRows] = await db.query(`
+            SELECT id, serial_no
+            FROM Computers
+            WHERE serial_no = ?
+        `, [serial_no]);
 
-        const [rows] = await db.query(`
-                SELECT id FROM Computers
-                WHERE computer_name = ?
-                `, [req.body.computerName]);
-
-        const row = rows[0]; /* gets the first array from the result
-        // , which is the array of rows object */
-
-        // if no computer is found rows will be: []
-        // if no id(no computer exists) we will insert all from input from Agent
-        // since there will be no data for that computer at all.
-
-        async function insertChildTables(computer_id) {
-            let insertSqlsIndex = 0; // current index in the insertSqlsValues
-
-            for (let sql of insertSqls) {
-            sql = sql.replace('computer-id-field', 'computer_id');
-            sql = sql.replace('computer-id-value', '?');
-            let insertSqlsValuesPerRow = []; // resets values per row array
-            insertSqlsValuesPerRow.push(computer_id);
-            // for every child tables have computer_id for the first field
-
-            for (const _ of insertSqlsValues) { // just loop to the end of the array
-                let currentValue = insertSqlsValues[insertSqlsIndex];
-                if (Number.isNaN(currentValue)) {
-                    // if current index = NaN then move to next index and break.
-                    insertSqlsIndex++;
-                    break;
-                }
-                insertSqlsValuesPerRow.push(insertSqlsValues[insertSqlsIndex]);
-                insertSqlsIndex++;
+        /*
+        computerRows = [
+            {
+                id: 12,
+                serial_no: "DEVPC0006"
             }
+        ];
 
+        */
 
-            await db.query(sql, insertSqlsValuesPerRow);
+        const existingComputer = computerRows[0]; // if theres nothing then = undefined
+        /*
+            const computerRows = [];
+            const existingComputer = computerRows[0]; 
+            // existingComputer is now undefined
+        */
 
-            // await db.query(sql, insertSqlsValuesPerRow);
-            // await db.query(sql);
-            }
+        if (!existingComputer) {
+            console.log("New computer");
+        }
+        else {
+            console.log("Existing computer");
+            console.log("Computer ID:", existingComputer.id);
         }
 
-        // if computer exists, delete old computer row first
-        if (row !== undefined) { // if there is existing computer
 
-            await db.query(`DELETE FROM Computers
-                            WHERE id = ?`, [row.id]); // get id from existing computer row
-            // insert Computers table
-        }
-
-        const [result] = await db.query(comSqlInsert, comSqlInsertValues); // must insert new computers for both cases
-
-        const computer_id = result.insertId;
-
-        await insertChildTables(computer_id);
-
-
-        // if computer_id found => delete all tables using => insert all tables using input data
-        // deleting Computers deleting ON Cascade
-        // else {
-
-        //     /* if your child tables use proper foreign keys with:
-        //     ON DELETE CASCADE
-        //     then deleting from Computers automatically deletes related rows(foreign keys).
-        //     */
-        //     await db.query(`DELETE FROM Computers
-        //                     WHERE computer_name = ?`, [req.body.computerName]);
-
-        //     const [result] = await db.query(comSqlInsert, comSqlInsertValues);
-
-        //     const computer_id = result.insertId;
-
-        //     await insertChildTables(computer_id);
-
-        // }
-        res.status(201).json({
-            message: "Computer saved successfully"
+        // condition ? valueIfTrue : valueIfFalse
+        // existingComputer is not actually a boolean (true or false). It's simply being used as the condition. JavaScript automatically converts it to either truthy or falsy.
+        return res.status(200).json({
+            message: existingComputer ? "Existing computer detected" : "New computer detected"
         });
 
     } catch(error) {
 
        return res.status(500).json({
-            message: "Error",
+            message: "Failed to process computer data",
             error: error.message
         });
     }
