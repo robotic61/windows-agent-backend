@@ -203,25 +203,54 @@ async function findComputerDetailsByComputerName(req, res) {
 
 async function saveComputer(req, res) {
     try {
-        /*
-        INSERT INTO table_name (column1, column2, column3, ...)
-        VALUES (value1, value2, value3, ...);
+        const {
+            serial_no,
+            tables
+        } = req.body; // gets the top-level values from the input JSON.
 
-        DELETE FROM table_name WHERE condition;
-        */
-
-        // checks if input is valid
-        if (!req.body || !Array.isArray(req.body.tables)) {
+        // Validations
+        if (!serial_no || serial_no.trim() === "") {
             return res.status(400).json({
-                message: "tables array is required"
+                message: "serial_no is required"
             });
         }
 
-        if (!req.body.computerName || req.body.computerName.trim() === "") {
+        if (!Array.isArray(tables) || tables.length === 0) {
             return res.status(400).json({
-                message: "computerName is required"
+                message: "tables must be a non-empty array"
             });
         }
+
+        for (const table of tables) {
+            if (!table.tableName || table.tableName.trim() === "") {
+                return res.status(400).json({
+                    message: "Each table must have a tableName"
+                });
+            }
+
+            if (!Array.isArray(table.rows)) {
+                return res.status(400).json({
+                    message: `${table.tableName} rows must be an array`
+                });
+            }
+
+            for (const row of table.rows) {
+                if (!Array.isArray(row.fields) || row.fields.length === 0) {
+                    return res.status(400).json({
+                        message: `${table.tableName} fields must be a non-empty array`
+                    });
+                }
+                
+                for (const field of row.fields) {
+                    if (!field.name )
+                }
+            }
+
+
+        }
+
+
+
 
         const hasComputerTable = req.body.tables.some(table => table.tableName === "Computers");
         // For each table, check if table.tableName is exactly "Computers".
