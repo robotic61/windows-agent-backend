@@ -242,6 +242,26 @@ async function saveComputer(req, res) {
             });
         }
 
+        // if Agent only send serial_no to keep track of the Agent last_online(sent daily even if theres no updates)
+        if (!tables) {
+            const [updateResult] = await db.query(`
+                UPDATE Computers
+                SET last_online = CURRENT_TIMESTAMP
+                WHERE serial_no = ?
+                `, [serial_no]);
+
+            // see if the row is updated(0 if no rows updated)
+            if (updateResult.affectedRows === 0) {
+                return res.status(404).json({
+                    message: "Computer not found"
+                });
+            }
+
+            return res.status(200).json({
+                message: "Computer last_online updated successfully"
+            });
+        }
+
         if (!Array.isArray(tables) || tables.length === 0) {
             return res.status(400).json({
                 message: "tables must be a non-empty array"
@@ -323,27 +343,15 @@ async function saveComputer(req, res) {
 
         // if computer does not exist yet(Insert first time)
         if (!existingComputer) {
-            console.log("New computer");
 
             // for each element find tableName = "Computers", so we know the input have Computers table, since Computers must be inserted first then insert the rest with computer_id.
             // serial_no is sent in the top-level but we need Computers table in the input, if inserting Computers table for the first time.
             const computersTable = tables.find(table => table.tableName === "Computers");
             // returns the first matching whole object(returns the whole element where tableName === Computers)
-            if (!computersTable) {
-                return res.status(400).json({
-                    message: "Computers table is required for a new computer"
-                });
-            }
 
             // validate that the Computers table contains exactly one row(cuz we only insert one Computer per request)
-            if (computersTable.rows.length !== 1) {
-                return res.status(400).json({
-                    message: "Computers table must contain exactly one row"
-                });
-            }
 
             const computerFields = computersTable.rows[0].fields;
-
 
         /*
 
@@ -360,11 +368,6 @@ async function saveComputer(req, res) {
 
         */
 
-            // validate that serial_no exists AND matches the top level serial_no
-            const serialNumberField = computerFields.find(
-                field => field.name === "serial_no"
-            );
-
             /*
             Returns whole element found: 
 
@@ -374,18 +377,6 @@ async function saveComputer(req, res) {
             }
 
             */
-
-            if (!serialNumberField) {
-                return res.status(400).json({
-                    message: "Computers.serial_no is required"
-                });
-            }
-
-            if (serialNumberField.value !== serial_no) {
-                return res.status(400).json({
-                    message: "Top-level serial_no must match Computers.serial_no"
-                });
-            }
 
             // prepare array of field names and values to be used for sql query
             const computerColumns = [];
@@ -437,9 +428,9 @@ async function saveComputer(req, res) {
             Execute something like:
 
                 INSERT INTO Computers
-                (computer_name, serial_no, brand)
+                (computer_name, serial_no, brand, updated_time, last_online)
                 VALUES
-                (?, ?, ?)
+                (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 
             */
 
@@ -520,7 +511,7 @@ async function saveComputer(req, res) {
 
                 // gets the programs from program_master table
                 const [masterPrograms] = await connection.query(`
-                    SELECT id, program_name, flag
+                    SELECT id, program_name, flag, is_expired
                     FROM program_master
                 `);
 
@@ -539,8 +530,122 @@ async function saveComputer(req, res) {
                     ]
 
                 */
-                console.log("New computer programs:", programNames);
-                console.log("Programs in program_master:", masterPrograms);
+
+                // Added and begin program audit in first time insert
+                // Begin type 1 audit
+
+                // loop through masterProgram cuz its the TRUTH of what we want to check if agent contains all of these programs
+                for (const masterProgram of masterPrograms) {
+
+                    if (
+                        masterProgram.flag !== 1 ||
+                        masterProgram.is_expired === 1
+                    ) {
+                        continue;
+                    }
+
+                    if (!programNames.includes(masterProgram.program_name)) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "program_master",
+                            masterProgram.id,
+                            serial_no,
+                            1
+                        ]);
+                    }
+                }
+
+                // begin type 2 auditing
+                // loop through programName since we want to see if programName match with any program in the db.
+                for (const programName of programNames) {
+
+                    let matchedProgram = null;
+
+                    for (const masterProgram of masterPrograms) {
+                        if (masterProgram.program_name === programName) {
+                            matchedProgram = masterProgram;
+                            break;
+                        }
+                    }
+
+                    if (!matchedProgram || matchedProgram.flag !== 2) {
+                        continue;
+                    }
+
+                    const [permissionRows] = await connection.query(`
+                        SELECT id
+                        FROM computer_program_privilege
+                        WHERE serial_no = ?
+                        AND program_id = ?
+                    `, [
+                        serial_no,
+                        matchedProgram.id
+                    ]);
+
+                    const hasPermission = permissionRows.length > 0;
+
+                    if (!hasPermission) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "program_master",
+                            matchedProgram.id,
+                            serial_no,
+                            2
+                        ]);
+                    }
+                }
+
+                // Add type 4 auditing
+                // only check if sent Agent data matches any is_expired programs so loop through programNames
+                for (const programName of programNames) {
+
+                    let matchedProgram = null;
+
+                    for (const masterProgram of masterPrograms) {
+                        if (masterProgram.program_name === programName) {
+                            matchedProgram = masterProgram;
+                            break;
+                        }
+                    }
+
+                    if (!matchedProgram || matchedProgram.is_expired !== 1) {
+                        continue;
+                    }
+
+                    await connection.query(`
+                        INSERT IGNORE INTO audit_reports
+                        (
+                            ref_table,
+                            ref_id,
+                            serial_no,
+                            violation_type
+                        )
+                        VALUES (?, ?, ?, ?)
+                    `, [
+                        "program_master",
+                        matchedProgram.id,
+                        serial_no,
+                        4
+                    ]);
+                }
+
+            // Type 3 auditing
 
                 for (const programName of programNames) {
                     let matchedProgram = null;
@@ -558,19 +663,56 @@ async function saveComputer(req, res) {
                     // to insert the program_id into the programs table
                     if (matchedProgram) {
                         programId = matchedProgram.id;
+
+                        // if the program already exists in program_master with flag = 3
+                        if (matchedProgram.flag === 3) {
+                            await connection.query(`
+                                INSERT IGNORE INTO audit_reports
+                                (
+                                    ref_table,
+                                    ref_id,
+                                    serial_no,
+                                    violation_type
+                                )
+                                VALUES (?, ?, ?, ?)
+                            `, [
+                                "program_master",
+                                programId,
+                                serial_no,
+                                3
+                            ]);
+                        }
                     }
 
                     // if that program not found in the program_master, then insert that
                     // program into program_master and gets the insertId to insert that id
                     // into the programs table.
-                    else {
+
+                    // if the program is completely unknown and is newly inserted with flag = 3
+                   else {
                         const [insertUnknownResult] = await connection.query(`
                             INSERT INTO program_master
                             (program_name, flag, is_expired)
                             VALUES (?, 3, false)
-                            `, [programName]);
+                        `, [programName]);
 
                         programId = insertUnknownResult.insertId;
+
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "program_master",
+                            programId,
+                            serial_no,
+                            3
+                        ]);
                     }
 
                     // Insert the new computer with the matching or newly created program.
@@ -597,8 +739,6 @@ async function saveComputer(req, res) {
         else {
 
             // step 1: update Computers table if sent by Agent
-            console.log("Existing computer");
-            console.log("Computer ID:", existingComputer.id);
 
             const computerId = existingComputer.id;
 
@@ -607,12 +747,6 @@ async function saveComputer(req, res) {
 
             // if we found Computers table in the json input(if fields changed)
             if (computersTable) {
-                if (computersTable.rows.length !== 1) {
-                    return res.status(400).json({
-                        message: "Computers table must contain exactly one row"
-                    });
-                }
-
                 const computerFields = computersTable.rows[0].fields;
             
                 // keeps the update parts
@@ -620,12 +754,6 @@ async function saveComputer(req, res) {
                 const updateValues = [];
 
                 for (const field of computerFields) {
-
-                    if (field.name === "serial_no" && field.value !== serial_no) {
-                        return res.status(400).json({
-                            message: "Computers.serial_no cannot be changed"
-                        });
-                    }
                     
                     updateParts.push(`${field.name} = ?`);
                     updateValues.push(field.value);
@@ -652,6 +780,7 @@ async function saveComputer(req, res) {
                     WHERE id = ?
                     `, updateValues);
 
+                    // set updated_time whenever theres update in the Computers table.
             }
 
             /* if table is non_audited_child_tables:
@@ -676,6 +805,9 @@ async function saveComputer(req, res) {
                     DELETE FROM ${table.tableName}
                     WHERE computer_id = ?
                     `, [computerId]);
+
+                // if theres no table at first and we send it during update it is ok,
+                // if theres nothing to DELETE then it will delete nothing.(delete row if any then insert)
 
                 // Insert the complete latest rows sent by the agent.
                 for (const row of table.rows) { // for each row
@@ -716,6 +848,429 @@ async function saveComputer(req, res) {
                 }
             }
 
+            // Start RAM hardware auditing
+            const ramsTable = tables.find(
+                table => table.tableName === "Rams"
+            );
+
+            // extracts the Rams fields and values if have Rams sent by Agent.
+            if (ramsTable) {
+                const agentRams = []; // agents Rams row data
+
+                for (const row of ramsTable.rows) {
+                    const ramData = {};
+
+                    for (const field of row.fields) {
+                        ramData[field.name] = field.value;
+                    }
+
+                    agentRams.push(ramData);
+                }
+
+                // Gets the Rams info from the database
+                const [currentRams] = await connection.query(`
+                    SELECT *
+                    FROM Rams
+                    WHERE computer_id = ?
+                    AND is_active = 1
+                    `, [computerId]);
+
+                
+                // Detects removed slots(looping through db rams) => if missing from agent => agent rams missing from db
+                for (const currentRam of currentRams) {
+
+                    // searches the whole agentRams array for matching slot_num
+                    const agentRam = agentRams.find(
+                        ram => ram.slot_num === currentRam.slot_num
+                    );
+
+                    // Slot was removed(slot_num not found)
+                    // Ram in DB but not found in Agent
+                    if (!agentRam) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "Rams",
+                            currentRam.id,
+                            serial_no,
+                            5
+                        ]);
+
+                        continue;
+                    }
+
+                    // Found matching slot_num (Slot still exists, but size changed)
+                    // Check the matched ram slot size(only checks MATCHED size anyways so only check here)
+                    if (currentRam.size !== agentRam.size) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "Rams",
+                            currentRam.id,
+                            serial_no,
+                            5
+                        ]);
+                    }
+                    /*
+                    This single loop detects:
+                    1. Removed slot
+                    2. Matching slot with changed size
+                    3. Matching slot with unchanged size
+                    */
+                }
+
+                //  Detects additional slots
+                // Detects additional slots(looping through agent rams) => if missing from db => agents contains additional ram_slot
+                for (const agentRam of agentRams) {
+
+                    const currentRam = currentRams.find(
+                        ram => ram.slot_num === agentRam.slot_num
+                    );
+
+                    /*
+                    Insert the new RAM row first.
+                    Get the new row’s insertId.
+                    Insert audit type 5 using that new ID as ref_id.
+                    */
+
+                    // if additional slot(insert the new RAM row first)
+                    if (!currentRam) {
+
+                        const ramColumns = ["computer_id"];
+                        const ramValues = [computerId];
+
+                        for (const key in agentRam) {
+                            ramColumns.push(key); // gets the objects field_name only(for in)
+                            ramValues.push(agentRam[key]); // gets the field_value
+                        }
+
+                        let ramColumnsSql = "(";
+
+                        for (let i = 0; i < ramColumns.length; i++) {
+                            if (i === ramColumns.length - 1) {
+                                ramColumnsSql += ramColumns[i] + ")";
+                            }
+                            else {
+                                ramColumnsSql += ramColumns[i] + ", ";
+                            }
+                        }
+
+                        let ramValuesPlaceholder = "(";
+
+                        for (let i = 0; i < ramValues.length; i++) {
+                            if (i === ramValues.length - 1) {
+                                ramValuesPlaceholder += "?)";
+                            }
+                            else {
+                                ramValuesPlaceholder += "?, ";
+                            }
+                        }
+
+
+                        // insert temporary row to be used for ref_id in audit_reports
+                        const [insertNewRamResult] = await connection.query(`
+                            INSERT INTO Rams
+                            ${ramColumnsSql}
+                            VALUES
+                            ${ramValuesPlaceholder}
+                        `, ramValues);
+
+                        const newRamId = insertNewRamResult.insertId;
+
+                        // insert into audit_reports with newly inserted ram id   
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "Rams",
+                            newRamId,
+                            serial_no,
+                            5
+                        ]);
+
+                    }
+                }
+
+                // Deactivates previous RAM rows
+                await connection.query(`
+                    UPDATE Rams
+                    SET is_active = 0
+                    WHERE computer_id = ?
+                    AND is_active = 1
+                `, [computerId]);
+
+                // Insert all current Agent RAM rows as fresh active rows(with is _active = 1)
+                for (const agentRam of agentRams) {
+
+                    const ramColumns = ["computer_id"];
+                    const ramValues = [computerId];
+
+                    for (const key in agentRam) {
+                        ramColumns.push(key);
+                        ramValues.push(agentRam[key]);
+                    }
+
+                    // set new rows as is_active = 1
+                    ramColumns.push("is_active");
+                    ramValues.push(1);
+
+                    let ramColumnsSql = "(";
+
+                    for (let i = 0; i < ramColumns.length; i++) {
+                        if (i === ramColumns.length - 1) {
+                            ramColumnsSql += ramColumns[i] + ")";
+                        } else {
+                            ramColumnsSql += ramColumns[i] + ", ";
+                        }
+                    }
+
+                    let ramValuesPlaceholder = "(";
+
+                    for (let i = 0; i < ramValues.length; i++) {
+                        if (i === ramValues.length - 1) {
+                            ramValuesPlaceholder += "?)";
+                        } else {
+                            ramValuesPlaceholder += "?, ";
+                        }
+                    }
+
+                    await connection.query(`
+                        INSERT INTO Rams
+                        ${ramColumnsSql}
+                        VALUES
+                        ${ramValuesPlaceholder}
+                    `, ramValues);
+                }
+
+
+            }
+
+            // Start Storage hardware auditing
+            const storagesTable = tables.find(
+                table => table.tableName === "Storages"
+            );
+
+            // Extracts the Storages fields and values if Storages was sent by the Agent.
+            if (storagesTable) {
+                const agentStorages = []; // Agent storage row data.
+
+                for (const row of storagesTable.rows) {
+                    const storageData = {};
+
+                    for (const field of row.fields) {
+                        storageData[field.name] = field.value;
+                    }
+
+                    agentStorages.push(storageData);
+                }
+
+                // Gets the current active storage information from the database.
+                const [currentStorages] = await connection.query(`
+                    SELECT *
+                    FROM Storages
+                    WHERE computer_id = ?
+                    AND is_active = 1
+                `, [computerId]);
+
+                // Detects removed storage slots and changed capacity.
+                for (const currentStorage of currentStorages) {
+
+                    // Searches the whole agentStorages array for matching slot_num.
+                    const agentStorage = agentStorages.find(
+                        storage => storage.slot_num === currentStorage.slot_num
+                    );
+
+                    // Storage exists in the database but is missing from the Agent.
+                    if (!agentStorage) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "Storages",
+                            currentStorage.id,
+                            serial_no,
+                            5
+                        ]);
+
+                        continue;
+                    }
+
+                    // Matching slot still exists, but capacity changed.
+                    if (currentStorage.capacity !== agentStorage.capacity) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "Storages",
+                            currentStorage.id,
+                            serial_no,
+                            5
+                        ]);
+                    }
+
+                    /*
+                    This loop detects:
+                    1. Removed storage slot.
+                    2. Matching slot with changed capacity.
+                    3. Matching slot with unchanged capacity.
+                    */
+                }
+
+                // Detects additional storage slots.
+                for (const agentStorage of agentStorages) {
+
+                    const currentStorage = currentStorages.find(
+                        storage => storage.slot_num === agentStorage.slot_num
+                    );
+
+                    /*
+                    Insert the new Storage row first.
+                    Get the new row's insertId.
+                    Insert audit Type 5 using that new ID as ref_id.
+                    */
+
+                    // Additional storage slot.
+                    if (!currentStorage) {
+
+                        const storageColumns = ["computer_id"];
+                        const storageValues = [computerId];
+
+                        for (const key in agentStorage) {
+                            storageColumns.push(key);
+                            storageValues.push(agentStorage[key]);
+                        }
+
+                        let storageColumnsSql = "(";
+
+                        for (let i = 0; i < storageColumns.length; i++) {
+                            if (i === storageColumns.length - 1) {
+                                storageColumnsSql += storageColumns[i] + ")";
+                            } else {
+                                storageColumnsSql += storageColumns[i] + ", ";
+                            }
+                        }
+
+                        let storageValuesPlaceholder = "(";
+
+                        for (let i = 0; i < storageValues.length; i++) {
+                            if (i === storageValues.length - 1) {
+                                storageValuesPlaceholder += "?)";
+                            } else {
+                                storageValuesPlaceholder += "?, ";
+                            }
+                        }
+
+                        const [insertNewStorageResult] = await connection.query(`
+                            INSERT INTO Storages
+                            ${storageColumnsSql}
+                            VALUES
+                            ${storageValuesPlaceholder}
+                        `, storageValues);
+
+                        const newStorageId = insertNewStorageResult.insertId;
+
+                        // Insert audit report using the newly inserted Storage ID.
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "Storages",
+                            newStorageId,
+                            serial_no,
+                            5
+                        ]);
+                    }
+                }
+
+                // Deactivates all previous active Storage rows.
+                await connection.query(`
+                    UPDATE Storages
+                    SET is_active = 0
+                    WHERE computer_id = ?
+                    AND is_active = 1
+                `, [computerId]);
+
+                // Inserts all current Agent Storage rows as fresh active rows.
+                for (const agentStorage of agentStorages) {
+
+                    const storageColumns = ["computer_id"];
+                    const storageValues = [computerId];
+
+                    for (const key in agentStorage) {
+                        storageColumns.push(key);
+                        storageValues.push(agentStorage[key]);
+                    }
+
+                    storageColumns.push("is_active");
+                    storageValues.push(1);
+
+                    let storageColumnsSql = "(";
+
+                    for (let i = 0; i < storageColumns.length; i++) {
+                        if (i === storageColumns.length - 1) {
+                            storageColumnsSql += storageColumns[i] + ")";
+                        } else {
+                            storageColumnsSql += storageColumns[i] + ", ";
+                        }
+                    }
+
+                    let storageValuesPlaceholder = "(";
+
+                    for (let i = 0; i < storageValues.length; i++) {
+                        if (i === storageValues.length - 1) {
+                            storageValuesPlaceholder += "?)";
+                        } else {
+                            storageValuesPlaceholder += "?, ";
+                        }
+                    }
+
+                    await connection.query(`
+                        INSERT INTO Storages
+                        ${storageColumnsSql}
+                        VALUES
+                        ${storageValuesPlaceholder}
+                    `, storageValues);
+                }
+            }
+
 
             // Start Programs processing(auditing)
             const programsTable = tables.find(
@@ -732,32 +1287,179 @@ async function saveComputer(req, res) {
                         field => field.name === "program_name"
                     );
 
-                    if (!programNameField) {
-                        return res.status(400).json({
-                            message: "Each Programs row must contain program_name"
-                        });
-                    }
-
-                    if (typeof programNameField.value !== "string" ||
-                        programNameField.value.trim() === "") {
-                            return res.status(400).json({
-                                message: "program_name must be a non-empty string"
-                            });
-                        }
-
                     programNames.push(programNameField.value.trim()); // add the programName to the list
                 }
 
                 // gets program_master lists to prepare for program auditing
                 const [masterPrograms] = await connection.query(`
-                    SELECT id, program_name, flag
+                    SELECT id, program_name, flag, is_expired
                     FROM program_master
                     `);
 
-                console.log("Programs sent by agent:", programNames);
-                console.log("Programs in program_master:", masterPrograms);
+                // Violation Type 3
+                // Also Detects unknown programs already stored in program_master
+                for (const programName of programNames) {
 
-                // begin program auditing
+                    let matchedProgram = null;
+
+                    for (const masterProgram of masterPrograms) {
+                        if (masterProgram.program_name === programName) {
+                            matchedProgram = masterProgram;
+                            break;
+                        }
+                    }
+
+                    if (matchedProgram && matchedProgram.flag === 3) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                        `, [
+                            "program_master",
+                            matchedProgram.id,
+                            serial_no,
+                            3
+                        ]);
+                    }
+                }
+
+                // Detect missing required programs (Violation Type 1)
+
+                const missingRequiredPrograms = []; // storing missing program_master object
+                // so we can extract program_master.id
+
+
+                // We're trying to find required programs that are missing, The source of truth for what is required is program_master, not the Agent input.
+                // so we loop through masterProgram(and flag 1 and not expired only)
+                for (const masterProgram of masterPrograms) {
+
+                    // we are only checking violation type 1 so programs that have flag 1 and not expired
+                    // if flag !== 1 or is_expired then skips (0 = false/falsy, 1 = true)
+                    if (masterProgram.flag !== 1 || masterProgram.is_expired === 1) {
+                        continue; // Skip everything except active required program
+                    }
+
+                    // if the programNames sent by Agent does not include flag 1 and not expired masterProgram 
+                    if (!programNames.includes(masterProgram.program_name)) {
+                        missingRequiredPrograms.push(masterProgram); // push that missing masterProgram to the array
+                    } // so telling like we are missing this program_master's program
+                }
+
+            /*
+                missingRequiredPrograms
+                        ↓
+                for each missing program
+                        ↓
+                INSERT INTO Audit_reports
+            */
+
+                for (const missingProgram of missingRequiredPrograms) {
+
+                    /*
+                    "Try to insert this row. If it violates certain constraints (like a UNIQUE KEY), don't throw an error—just skip inserting that row."
+                    */
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            
+                            )
+                            VALUES (?, ?, ?, ?)
+                            `, ["program_master", missingProgram.id, serial_no, 1]);
+                } // serial_no from global const and insert violation type 1
+
+
+                // Detect special programs installed without permission(Violation type 2)
+
+                // for each program from Agents input
+                for (const programName of programNames) {
+
+                    let matchedProgram = null; // used to get the programs info
+
+                    // Find the installed program in program_master
+                    for (const masterProgram of masterPrograms) {
+                        if (masterProgram.program_name === programName) {
+                            matchedProgram = masterProgram;
+                            break;
+                        }
+                    }
+
+                    // Only check programs that require permission
+                    // if no matchedProgram found or flag not 2 then skip
+                    if (!matchedProgram || matchedProgram.flag !== 2) {
+                        continue; // checks only MATCHED programs that is flag 2
+                    }
+
+                    // Check whether this computer has permission for this program
+                    const [permissionRows] = await connection.query(`
+                        SELECT id 
+                        FROM computer_program_privilege
+                        WHERE serial_no = ?
+                        AND program_id = ?
+                        `, [serial_no, matchedProgram.id]);
+
+                        // match both serial_no AND program_id
+
+                    const hasPermission = permissionRows.length > 0;
+                    // just want to know if there is row found
+
+                    // No permission means Violation Type 2(no rows found/!false)
+                    if (!hasPermission) {
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ?, ?)
+                            `, ["program_master", matchedProgram.id, serial_no, 2]);
+                    }
+
+                }
+
+                // Detect expired programs installed (Violation Type 4)
+
+                for (const programName of programNames) {
+
+                    let matchedProgram = null;
+
+                    // Find the installed program in program_master
+                    for (const masterProgram of masterPrograms) {
+                        if (masterProgram.program_name === programName) {
+                            matchedProgram = masterProgram;
+                            break;
+                        }
+                    }
+
+                    // Skip program that are not found and programs that are not expired
+                    if (!matchedProgram || matchedProgram.is_expired !== 1) {
+                        continue;
+                    }
+
+                    // We found matching programs(installed programs) that is EXPIRED, so we
+                    // insert into audit_reports
+                    await connection.query(`
+                        INSERT IGNORE INTO audit_reports
+                        (
+                            ref_table,
+                            ref_id,
+                            serial_no,
+                            violation_type
+                        )
+                        VALUES (?, ?, ?, ?)
+                        `, ["program_master", matchedProgram.id, serial_no, 4]);
+
+                }
 
 
                 // deletes the old programs, since we will insert with new agent data
@@ -775,7 +1477,7 @@ async function saveComputer(req, res) {
                     // for each masterProgram row object
                     for (const masterProgram of masterPrograms) {
                         if (masterProgram.program_name === programName) {
-                            matchedProgram = masterProgram;
+                            matchedProgram = masterProgram; // let matchedProgram = whole masterProgram object.
                             break;
                         } // if matched with masterPrograms, then break
                         // and save it in matchedProgram
@@ -783,10 +1485,11 @@ async function saveComputer(req, res) {
 
                     if (matchedProgram) {
                         programId = matchedProgram.id; // gets the id for Inserting into Programs table(referencing program_master)
-                        console.log(`${programName} found in program_master with flag ${matchedProgram.flag}`)
                     }
 
                     // if program does not exist in the program_master table
+                    // we insert it into the program_master with flag 3 and then insert into audit_reports
+                    // and finally the programs table
                     else {
                         // insert unknown program into program_master with flag 3.
                         const [insertUnknownResult] = await connection.query(`
@@ -797,15 +1500,27 @@ async function saveComputer(req, res) {
 
                         programId = insertUnknownResult.insertId; // gets the newly inserted program id for Inserting into Programs table(referencing program_master)
                         
-                        console.log(`${programName} inserted into program_master with flag 3`);
+                        // Unknown program installed = Violation type 3
+
+                        await connection.query(`
+                            INSERT IGNORE INTO audit_reports
+                            (
+                                ref_table,
+                                ref_id,
+                                serial_no,
+                                violation_type
+                            )
+                            VALUES (?, ?, ? , ?)
+                            `, ["program_master", programId, serial_no, 3]);
                     }
 
+                    // finally insert the programs from agent to the Programs table.
                     await connection.query(`
                         INSERT INTO Programs
                         (computer_id, program_id)
                         VALUES (?, ?)
                         `, [computerId, programId]);
-                }
+                } 
             }
 
             // Whenever the Agent sends data we will always update the last_online
@@ -817,6 +1532,7 @@ async function saveComputer(req, res) {
 
             await connection.commit(); // need to commit before release/ (or Rollback if an error occurs)
             
+            // status 200: Update succeeded and we return data
             return res.status(200).json({
                 message: "Existing computer updated successfully",
                 computer_id: computerId,
