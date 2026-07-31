@@ -728,9 +728,7 @@ async function saveComputer(req, res) {
             await connection.commit(); // "Everything succeeded. Save it permanently."
 
             return res.status(201).json({
-                message: "New computer inserted successfully",
-                computer_id: computerId,
-                serial_no: serial_no
+                message: "Computer created successfully",
             });
                 
         }
@@ -1534,9 +1532,7 @@ async function saveComputer(req, res) {
             
             // status 200: Update succeeded and we return data
             return res.status(200).json({
-                message: "Existing computer updated successfully",
-                computer_id: computerId,
-                serial_no: existingComputer.serial_no
+                message: "Computer updated successfully"
             });
         }
 

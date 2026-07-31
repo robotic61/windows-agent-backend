@@ -35,19 +35,3 @@ app.listen(PORT, function() { //need to use port 3070? (custom port)
     console.log(`Server is running at http://localhost:${PORT}`);
 });
 
-// async function testDB() {
-//     try { // if connection passed
-//         const [rows] = await db.query("SELECT 1");
-//             // mysql2 returns ARRAY, instead of recordset in microsoft sql server.
-
-//         console.log("Database connection successful");
-//         console.log(rows);
-//     } catch (error) {
-//         console.log("Database connection failed");
-//         console.log(error); // displays error 
-//     }
-
-// }
-
-// testDB();
-

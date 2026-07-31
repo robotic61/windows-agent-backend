@@ -23,8 +23,36 @@ router.get("/computers", computerController.getAllComputers);
  * @swagger
  * /computers:
  *   post:
- *     summary: Save full computer inventory data
- *     description: Inserts a new computer if it does not exist. If the computer already exists, deletes the old computer row and related child rows using ON DELETE CASCADE, then inserts the latest full inventory data from the request.
+ *     summary: Create or update computer inventory
+ *     description: |
+ *       Creates a new computer inventory when the provided serial_no does not
+ *       already exist in the Computers table.
+ *
+ *       If the computer already exists, the endpoint updates only the tables
+ *       included in the request.
+ *
+ *       Processing behavior:
+ *       - Computers fields are updated without deleting the Computers row.
+ *       - Programs are compared with program_master and may create audit
+ *         violations Types 1, 2, 3, and 4.
+ *       - RAM changes are detected by slot_num and size and may create
+ *         violation Type 5.
+ *       - Storage changes are detected by slot_num and capacity and may create
+ *         violation Type 5.
+ *       - Batteries, CPUs, GPUs, Printers, network adapters, and external
+ *         displays use replace-all behavior when their tables are included.
+ *       - RAM and Storage rows use snapshot history through is_active.
+ *       - last_online is updated whenever inventory data is successfully sent.
+ *       - updated_time, last_online, created_time, computer_id, program_id,
+ *         id, and is_active are managed by the backend or database.
+ *
+ *       Heartbeat mode:
+ *       - Send only serial_no without tables.
+ *       - The endpoint updates only Computers.last_online.
+ *
+ *       New-computer requests must include the Computers table with one row.
+ *       A child table may use rows: [] when the computer currently has no
+ *       records for that table.
  *     tags:
  *       - Computers
  *     requestBody:
@@ -34,15 +62,21 @@ router.get("/computers", computerController.getAllComputers);
  *           schema:
  *             type: object
  *             required:
- *               - computerName
- *               - tables
+ *               - serial_no
  *             properties:
- *               computerName:
+ *               serial_no:
  *                 type: string
- *                 example: DEV006
+ *                 description: |
+ *                   Unique serial number used to identify the computer.
+ *                   This must match the serial_no field inside the Computers row
+ *                   for a new computer.
+ *                 example: DEVPC0006
  *               tables:
  *                 type: array
- *                 description: Dynamic list of tables and rows to insert. Must include the Computers table.
+ *                 minItems: 1
+ *                 description: |
+ *                   Inventory tables sent by the Agent.
+ *                   Omit this property for a heartbeat-only request.
  *                 items:
  *                   type: object
  *                   required:
@@ -51,9 +85,23 @@ router.get("/computers", computerController.getAllComputers);
  *                   properties:
  *                     tableName:
  *                       type: string
+ *                       enum:
+ *                         - Computers
+ *                         - Programs
+ *                         - Rams
+ *                         - Storages
+ *                         - Batteries
+ *                         - Cpus
+ *                         - Gpus
+ *                         - Printers
+ *                         - network_adapters
+ *                         - external_displays
  *                       example: Computers
  *                     rows:
  *                       type: array
+ *                       description: |
+ *                         Rows for the specified table.
+ *                         Child tables may contain an empty rows array.
  *                       items:
  *                         type: object
  *                         required:
@@ -61,6 +109,7 @@ router.get("/computers", computerController.getAllComputers);
  *                         properties:
  *                           fields:
  *                             type: array
+ *                             minItems: 1
  *                             items:
  *                               type: object
  *                               required:
@@ -68,190 +117,383 @@ router.get("/computers", computerController.getAllComputers);
  *                               properties:
  *                                 name:
  *                                   type: string
+ *                                   description: Database column name.
  *                                   example: computer_name
  *                                 value:
- *                                   example: DEV006
- *           example:
- *             computerName: DEV006
- *             tables:
- *               - tableName: Computers
- *                 rows:
- *                   - fields:
- *                       - name: computer_name
- *                         value: DEV006
- *                       - name: dept
- *                         value: Software Development
- *                       - name: com_type
- *                         value: PC
- *                       - name: brand
- *                         value: Custom Build
- *                       - name: product_name
- *                         value: Developer Workstation
- *                       - name: model
- *                         value: Developer Workstation V2
- *                       - name: main_board
- *                         value: ASUS ROG STRIX Z790-E
- *                       - name: spec_remark
- *                         value: Backend development machine
- *                       - name: os
- *                         value: Windows 11 Pro
- *                       - name: os_type
- *                         value: Retail
- *                       - name: os_remark
- *                         value: Activated
- *                       - name: office_software
- *                         value: Microsoft 365 Apps
- *                       - name: office_email
- *                         value: dev006@company.com
- *                       - name: sw_type
- *                         value: Subscription
- *                       - name: sw_remark
- *                         value: Dev tools installed
- *                       - name: location
- *                         value: Development Room
- *                       - name: asset
- *                         value: 10600006
- *                       - name: serial_no
- *                         value: DEVPC0006
- *                       - name: purchase_date
- *                         value: 2025-04-15
- *                       - name: warranty_date
- *                         value: 2028-04-15
- *                       - name: status
- *                         value: In Use
- *                       - name: status_remark
- *                         value: Assigned to backend developer
- *                       - name: remark
- *                         value: Docker and VS Code installed
- *                       - name: remark2
- *                         value: High performance workstation
- *                       - name: updated_time
- *                         value: 2026-06-19 13:30:00
- *                       - name: total_ram_slots
- *                         value: 4
- *                       - name: is_updated
- *                         value: false
- *               - tableName: Programs
- *                 rows:
- *                   - fields:
- *                       - name: program_name
- *                         value: Docker Desktop
- *                   - fields:
- *                       - name: program_name
- *                         value: Visual Studio Code
- *               - tableName: Rams
- *                 rows:
- *                   - fields:
- *                       - name: brand
- *                         value: Corsair
- *                       - name: part_number
- *                         value: CMK32GX5M2B5600C36
- *                       - name: ram
- *                         value: 32
- *                       - name: ram_unit
- *                         value: GB
- *                       - name: speed
- *                         value: 5600
- *                       - name: type
- *                         value: DDR5
- *                       - name: form_factor
- *                         value: DIMM
- *               - tableName: Storages
- *                 rows:
- *                   - fields:
- *                       - name: storage_name
- *                         value: Samsung 990 PRO
- *                       - name: serial_no
- *                         value: DEV006SSD01
- *                       - name: storage_type
- *                         value: NVMe SSD
- *                       - name: hdd
- *                         value: 2000
- *                       - name: hdd_unit
- *                         value: GB
- *                       - name: health_status
- *                         value: 90
- *                       - name: interface_type
- *                         value: PCIe Gen4
- *               - tableName: Gpus
- *                 rows:
- *                   - fields:
- *                       - name: vga
- *                         value: NVIDIA RTX 4070 SUPER
- *                       - name: brand
- *                         value: NVIDIA
- *                       - name: gpu_type
- *                         value: Dedicated
- *                       - name: vram
- *                         value: 12
- *                       - name: shared_memory
- *                         value: 10
- *                       - name: total_memory
- *                         value: 12
- *                       - name: driver
- *                         value: 556.12
- *               - tableName: Cpus
- *                 rows:
- *                   - fields:
- *                       - name: cpu
- *                         value: Intel Core i7-14700K
- *                       - name: cores
- *                         value: 20
- *                       - name: threads
- *                         value: 28
- *                       - name: base_speed
- *                         value: 3.40
- *               - tableName: Batteries
- *                 rows:
- *                   - fields:
- *                       - name: battery_name
- *                         value: Primary Battery
- *                       - name: design_capacity
- *                         value: 56000
- *                       - name: full_charge_capacity
- *                         value: 52000
- *                       - name: health_percent
- *                         value: 92
- *                       - name: status
- *                         value: Healthy
- *               - tableName: network_adapters
- *                 rows:
- *                   - fields:
- *                       - name: name
- *                         value: Intel Ethernet I226-V
- *                       - name: mac_address
- *                         value: 00:AA:BB:CC:DD:66
- *                       - name: ipv4
- *                         value: 192.168.1.106
- *                       - name: status
- *                         value: Enabled
- *               - tableName: external_displays
- *                 rows:
- *                   - fields:
- *                       - name: display_name
- *                         value: Dell P2723QE
- *                       - name: display_type
- *                         value: External
- *                       - name: connection_type
- *                         value: DisplayPort
- *               - tableName: Printers
- *                 rows:
- *                   - fields:
- *                       - name: printer_name
- *                         value: HP LaserJet Pro M404dn
- *                       - name: ip_port
- *                         value: 192.168.1.90
- *                       - name: departments
- *                         value: Software Development
- *                       - name: is_default
- *                         value: false
+ *                                   nullable: true
+ *                                   description: Value for the specified field.
+ *           examples:
+ *             heartbeat:
+ *               summary: Update only last_online
+ *               value:
+ *                 serial_no: DEVPC0006
+ *
+ *             fullInventory:
+ *               summary: Create or update a complete computer inventory
+ *               value:
+ *                 serial_no: DEVPC0006
+ *                 tables:
+ *                   - tableName: Computers
+ *                     rows:
+ *                       - fields:
+ *                           - name: computer_name
+ *                             value: DEV006
+ *                           - name: dept
+ *                             value: Software Development
+ *                           - name: com_type
+ *                             value: Desktop
+ *                           - name: brand
+ *                             value: Dell
+ *                           - name: model
+ *                             value: Precision 3660
+ *                           - name: main_board
+ *                             value: Dell 0NNNCT
+ *                           - name: spec_remark
+ *                             value: Backend development workstation
+ *                           - name: os
+ *                             value: Windows 11 Pro
+ *                           - name: os_type
+ *                             value: Retail
+ *                           - name: architecture
+ *                             value: 64-bit
+ *                           - name: os_remark
+ *                             value: Windows activated
+ *                           - name: office_software
+ *                             value: Microsoft 365 Apps for business
+ *                           - name: office_email
+ *                             value: dev006@company.com
+ *                           - name: sw_type
+ *                             value: Subscription
+ *                           - name: sw_remark
+ *                             value: Development software installed
+ *                           - name: location
+ *                             value: Software Development Room
+ *                           - name: asset
+ *                             value: ASSET-0006
+ *                           - name: serial_no
+ *                             value: DEVPC0006
+ *                           - name: purchase_date
+ *                             value: "2025-04-15"
+ *                           - name: warranty_date
+ *                             value: "2028-04-15"
+ *                           - name: status
+ *                             value: In Use
+ *                           - name: status_remark
+ *                             value: Assigned to backend developer
+ *                           - name: remark
+ *                             value: Docker and Visual Studio Code installed
+ *                           - name: remark2
+ *                             value: High-performance workstation
+ *                           - name: total_ram_slots
+ *                             value: 4
+ *                           - name: product_name
+ *                             value: Precision 3660 Tower
+ *
+ *                   - tableName: Programs
+ *                     rows:
+ *                       - fields:
+ *                           - name: program_name
+ *                             value: Google Chrome
+ *                       - fields:
+ *                           - name: program_name
+ *                             value: Visual Studio Code
+ *                       - fields:
+ *                           - name: program_name
+ *                             value: Docker Desktop
+ *                       - fields:
+ *                           - name: program_name
+ *                             value: Git
+ *                       - fields:
+ *                           - name: program_name
+ *                             value: Microsoft 365 Apps for business - en-us
+ *
+ *                   - tableName: Rams
+ *                     rows:
+ *                       - fields:
+ *                           - name: brand
+ *                             value: Kingston
+ *                           - name: part_number
+ *                             value: KF556C40BB-16
+ *                           - name: size
+ *                             value: 16
+ *                           - name: ram_unit
+ *                             value: GB
+ *                           - name: speed
+ *                             value: 5600
+ *                           - name: type
+ *                             value: DDR5
+ *                           - name: form_factor
+ *                             value: DIMM
+ *                           - name: slot_num
+ *                             value: 1
+ *                       - fields:
+ *                           - name: brand
+ *                             value: Kingston
+ *                           - name: part_number
+ *                             value: KF556C40BB-16
+ *                           - name: size
+ *                             value: 16
+ *                           - name: ram_unit
+ *                             value: GB
+ *                           - name: speed
+ *                             value: 5600
+ *                           - name: type
+ *                             value: DDR5
+ *                           - name: form_factor
+ *                             value: DIMM
+ *                           - name: slot_num
+ *                             value: 2
+ *
+ *                   - tableName: Storages
+ *                     rows:
+ *                       - fields:
+ *                           - name: storage_name
+ *                             value: Samsung SSD 990 PRO
+ *                           - name: serial_no
+ *                             value: SSD-DEV006-001
+ *                           - name: storage_type
+ *                             value: SSD
+ *                           - name: capacity
+ *                             value: 1000
+ *                           - name: storage_unit
+ *                             value: GB
+ *                           - name: health_status
+ *                             value: 99.95
+ *                           - name: interface_type
+ *                             value: NVMe
+ *                           - name: mode
+ *                             value: Fixed
+ *                           - name: slot_num
+ *                             value: 1
+ *                       - fields:
+ *                           - name: storage_name
+ *                             value: Seagate Barracuda
+ *                           - name: serial_no
+ *                             value: HDD-DEV006-001
+ *                           - name: storage_type
+ *                             value: HDD
+ *                           - name: capacity
+ *                             value: 2000
+ *                           - name: storage_unit
+ *                             value: GB
+ *                           - name: health_status
+ *                             value: 98.50
+ *                           - name: interface_type
+ *                             value: SATA
+ *                           - name: mode
+ *                             value: Fixed
+ *                           - name: slot_num
+ *                             value: 2
+ *
+ *                   - tableName: Batteries
+ *                     rows:
+ *                       - fields:
+ *                           - name: battery_name
+ *                             value: Primary Battery
+ *                           - name: design_capacity
+ *                             value: 56000
+ *                           - name: full_charge_capacity
+ *                             value: 52000
+ *                           - name: health_percent
+ *                             value: 92.86
+ *                           - name: status
+ *                             value: Healthy
+ *
+ *                   - tableName: Cpus
+ *                     rows:
+ *                       - fields:
+ *                           - name: cpu
+ *                             value: Intel Core i7-14700
+ *                           - name: brand
+ *                             value: Intel
+ *                           - name: cores
+ *                             value: 20
+ *                           - name: threads
+ *                             value: 28
+ *                           - name: base_speed
+ *                             value: 2100
+ *
+ *                   - tableName: Gpus
+ *                     rows:
+ *                       - fields:
+ *                           - name: vga
+ *                             value: NVIDIA GeForce RTX 4070
+ *                           - name: brand
+ *                             value: NVIDIA
+ *                           - name: gpu_type
+ *                             value: Dedicated
+ *                           - name: vram
+ *                             value: 12.00
+ *                           - name: shared_memory
+ *                             value: 16.00
+ *                           - name: total_memory
+ *                             value: 28.00
+ *
+ *                   - tableName: network_adapters
+ *                     rows:
+ *                       - fields:
+ *                           - name: name
+ *                             value: Intel Ethernet Connection I219-LM
+ *                           - name: mac_address
+ *                             value: 00:AA:BB:CC:DD:66
+ *                           - name: status
+ *                             value: Up
+ *                           - name: ipv4
+ *                             value: 192.168.1.106
+ *                       - fields:
+ *                           - name: name
+ *                             value: Intel Wi-Fi 6E AX211
+ *                           - name: mac_address
+ *                             value: 00:AA:BB:CC:DD:77
+ *                           - name: status
+ *                             value: Up
+ *                           - name: ipv4
+ *                             value: 192.168.1.107
+ *
+ *                   - tableName: Printers
+ *                     rows:
+ *                       - fields:
+ *                           - name: printer_name
+ *                             value: HP LaserJet Pro M404dn
+ *                           - name: ip_port
+ *                             value: 192.168.1.90
+ *                           - name: departments
+ *                             value: Software Development
+ *                           - name: is_default
+ *                             value: true
+ *                       - fields:
+ *                           - name: printer_name
+ *                             value: Microsoft Print to PDF
+ *                           - name: ip_port
+ *                             value: PORTPROMPT
+ *                           - name: departments
+ *                             value: Software Development
+ *                           - name: is_default
+ *                             value: false
+ *
+ *                   - tableName: external_displays
+ *                     rows:
+ *                       - fields:
+ *                           - name: display_name
+ *                             value: Dell P2723QE
+ *                           - name: display_type
+ *                             value: External Monitor
+ *                           - name: connection_type
+ *                             value: DisplayPort
+ *                       - fields:
+ *                           - name: display_name
+ *                             value: Dell U2723QE
+ *                           - name: display_type
+ *                             value: External Monitor
+ *                           - name: connection_type
+ *                             value: HDMI
+ *
  *     responses:
+ *       200:
+ *         description: |
+ *           Existing computer inventory updated successfully, or heartbeat
+ *           successfully updated last_online.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required:
+ *                 - message
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             examples:
+ *               updated:
+ *                 summary: Existing computer updated
+ *                 value:
+ *                   message: Computer updated successfully
+ *               heartbeat:
+ *                 summary: Heartbeat updated
+ *                 value:
+ *                   message: Computer last_online updated successfully
+ *
  *       201:
- *         description: Computer saved successfully.
+ *         description: New computer inventory created successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required:
+ *                 - message
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Computer created successfully
+ *
  *       400:
- *         description: Invalid request body, missing computerName, missing tables array, missing Computers table, invalid rows, invalid fields, or missing field name.
+ *         description: Invalid request body or invalid inventory structure.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required:
+ *                 - message
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             examples:
+ *               missingSerialNumber:
+ *                 summary: Missing serial number
+ *                 value:
+ *                   message: serial_no is required
+ *               emptyTables:
+ *                 summary: Empty tables array
+ *                 value:
+ *                   message: tables must be a non-empty array
+ *               missingTableName:
+ *                 summary: Missing table name
+ *                 value:
+ *                   message: Each table must have a tableName
+ *               invalidTable:
+ *                 summary: Invalid table
+ *                 value:
+ *                   message: "Invalid table: InvalidTable"
+ *               invalidRows:
+ *                 summary: Rows is not an array
+ *                 value:
+ *                   message: Storages rows must be an array
+ *               invalidFields:
+ *                 summary: Fields is missing or empty
+ *                 value:
+ *                   message: Storages fields must be a non-empty array
+ *               missingFieldName:
+ *                 summary: Missing field name
+ *                 value:
+ *                   message: Storages field name is required
+ *
+ *       404:
+ *         description: Computer was not found for a heartbeat request.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required:
+ *                 - message
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Computer not found
+ *
  *       500:
- *         description: Internal server error.
+ *         description: Unexpected server or database error.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required:
+ *                 - message
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Failed to process computer data
+ *                 error:
+ *                   type: string
+ *                   example: Database error message
  */
 router.post("/computers", computerController.saveComputer);
 
