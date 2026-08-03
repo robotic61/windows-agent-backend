@@ -8,14 +8,186 @@ const computerController = require("../controllers/computer.controller");
  * /computers:
  *   get:
  *     summary: Get all computers
- *     description: Returns a list of all computers in the database. Internal database id is not included in the response.
+ *     description: |
+ *       Returns all records from the Computers table.
+ *
+ *       This endpoint is intended for displaying the computer list on the user interface.
+ *
+ *       Child table data such as Programs, Rams, Storages, Batteries,
+ *       Cpus, Gpus, Printers, network_adapters, and external_displays
+ *       are not included.
  *     tags:
  *       - Computers
  *     responses:
  *       200:
- *         description: Successfully retrieved computer list. Returns an empty array if no computers exist.
+ *         description: Successfully retrieved all computers. Returns an empty array if no computers exist.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: integer
+ *                     example: 1
+ *                   computer_name:
+ *                     type: string
+ *                     example: DEV006
+ *                   dept:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Software Development
+ *                   com_type:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Desktop
+ *                   brand:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Dell
+ *                   model:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Precision 3660
+ *                   main_board:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Dell 0NNNCT
+ *                   spec_remark:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Backend workstation
+ *                   os:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Windows 11 Pro
+ *                   os_type:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Retail
+ *                   architecture:
+ *                     type: string
+ *                     nullable: true
+ *                     example: 64-bit
+ *                   os_remark:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Activated
+ *                   office_software:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Microsoft 365 Apps for business
+ *                   office_email:
+ *                     type: string
+ *                     nullable: true
+ *                     example: dev006@company.com
+ *                   sw_type:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Subscription
+ *                   sw_remark:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Development software installed
+ *                   location:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Development Room
+ *                   asset:
+ *                     type: string
+ *                     nullable: true
+ *                     example: ASSET-0006
+ *                   serial_no:
+ *                     type: string
+ *                     example: DEVPC0006
+ *                   purchase_date:
+ *                     type: string
+ *                     format: date
+ *                     nullable: true
+ *                     example: "2025-04-15"
+ *                   warranty_date:
+ *                     type: string
+ *                     format: date
+ *                     nullable: true
+ *                     example: "2028-04-15"
+ *                   status:
+ *                     type: string
+ *                     nullable: true
+ *                     example: In Use
+ *                   status_remark:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Assigned to backend developer
+ *                   remark:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Docker installed
+ *                   remark2:
+ *                     type: string
+ *                     nullable: true
+ *                     example: High-performance workstation
+ *                   updated_time:
+ *                     type: string
+ *                     format: date-time
+ *                     nullable: true
+ *                     example: "2026-07-31T09:30:00.000Z"
+ *                   total_ram_slots:
+ *                     type: integer
+ *                     nullable: true
+ *                     example: 4
+ *                   product_name:
+ *                     type: string
+ *                     nullable: true
+ *                     example: Precision 3660 Tower
+ *                   last_online:
+ *                     type: string
+ *                     format: date-time
+ *                     nullable: true
+ *                     example: "2026-07-31T10:15:00.000Z"
+ *             example:
+ *               - id: 1
+ *                 computer_name: DEV006
+ *                 dept: Software Development
+ *                 com_type: Desktop
+ *                 brand: Dell
+ *                 model: Precision 3660
+ *                 main_board: Dell 0NNNCT
+ *                 spec_remark: Backend workstation
+ *                 os: Windows 11 Pro
+ *                 os_type: Retail
+ *                 architecture: 64-bit
+ *                 os_remark: Activated
+ *                 office_software: Microsoft 365 Apps for business
+ *                 office_email: dev006@company.com
+ *                 sw_type: Subscription
+ *                 sw_remark: Development software installed
+ *                 location: Development Room
+ *                 asset: ASSET-0006
+ *                 serial_no: DEVPC0006
+ *                 purchase_date: "2025-04-15"
+ *                 warranty_date: "2028-04-15"
+ *                 status: In Use
+ *                 status_remark: Assigned to backend developer
+ *                 remark: Docker installed
+ *                 remark2: High-performance workstation
+ *                 updated_time: "2026-07-31T09:30:00.000Z"
+ *                 total_ram_slots: 4
+ *                 product_name: Precision 3660 Tower
+ *                 last_online: "2026-07-31T10:15:00.000Z"
  *       500:
  *         description: Internal server error.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Failed to get computer list
+ *                 error:
+ *                   type: string
+ *                   example: Database error message
  */
 router.get("/computers", computerController.getAllComputers);
 
@@ -529,201 +701,201 @@ router.post("/computers", computerController.saveComputer);
 
 
 
-/**
- * @swagger
- * /computers/insertOneProgram:
- *   post:
- *     summary: Insert one program for a computer
- *     description: Inserts a program into the Programs table by using the computer name to find the related computer ID.
- *     tags:
- *       - Computers
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - computer_name
- *               - program
- *             properties:
- *               computer_name:
- *                 type: string
- *                 example: DEV006
- *               program:
- *                 type: string
- *                 example: Docker Desktop
- *           example:
- *             computer_name: DEV006
- *             program: Docker Desktop
- *     responses:
- *       201:
- *         description: Program inserted successfully.
- *       400:
- *         description: Missing or invalid computer_name or program.
- *       404:
- *         description: Computer not found.
- *       500:
- *         description: Internal server error.
- */
-router.post("/computers/insertOneProgram", computerController.insertOneProgram);
+// /**
+//  * @swagger
+//  * /computers/insertOneProgram:
+//  *   post:
+//  *     summary: Insert one program for a computer
+//  *     description: Inserts a program into the Programs table by using the computer name to find the related computer ID.
+//  *     tags:
+//  *       - Computers
+//  *     requestBody:
+//  *       required: true
+//  *       content:
+//  *         application/json:
+//  *           schema:
+//  *             type: object
+//  *             required:
+//  *               - computer_name
+//  *               - program
+//  *             properties:
+//  *               computer_name:
+//  *                 type: string
+//  *                 example: DEV006
+//  *               program:
+//  *                 type: string
+//  *                 example: Docker Desktop
+//  *           example:
+//  *             computer_name: DEV006
+//  *             program: Docker Desktop
+//  *     responses:
+//  *       201:
+//  *         description: Program inserted successfully.
+//  *       400:
+//  *         description: Missing or invalid computer_name or program.
+//  *       404:
+//  *         description: Computer not found.
+//  *       500:
+//  *         description: Internal server error.
+//  */
+// router.post("/computers/insertOneProgram", computerController.insertOneProgram);
 
 
-/**
- * @swagger
- * /computers/deleteProgramByComputerName:
- *   delete:
- *     summary: Delete one program from a computer
- *     description: Deletes a specific program belonging to a specified computer.
- *     tags:
- *       - Computers
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - computer_name
- *               - program
- *             properties:
- *               computer_name:
- *                 type: string
- *                 example: DEV006
- *               program:
- *                 type: string
- *                 example: Docker Desktop
- *           example:
- *             computer_name: DEV006
- *             program: Docker Desktop
- *     responses:
- *       200:
- *         description: Program deleted successfully.
- *       400:
- *         description: Missing or invalid computer_name or program.
- *       404:
- *         description: No matching program found for this computer.
- *       500:
- *         description: Internal server error.
- */
-router.delete("/computers/deleteProgramByComputerName", computerController.deleteProgramByComputerName);
+// /**
+//  * @swagger
+//  * /computers/deleteProgramByComputerName:
+//  *   delete:
+//  *     summary: Delete one program from a computer
+//  *     description: Deletes a specific program belonging to a specified computer.
+//  *     tags:
+//  *       - Computers
+//  *     requestBody:
+//  *       required: true
+//  *       content:
+//  *         application/json:
+//  *           schema:
+//  *             type: object
+//  *             required:
+//  *               - computer_name
+//  *               - program
+//  *             properties:
+//  *               computer_name:
+//  *                 type: string
+//  *                 example: DEV006
+//  *               program:
+//  *                 type: string
+//  *                 example: Docker Desktop
+//  *           example:
+//  *             computer_name: DEV006
+//  *             program: Docker Desktop
+//  *     responses:
+//  *       200:
+//  *         description: Program deleted successfully.
+//  *       400:
+//  *         description: Missing or invalid computer_name or program.
+//  *       404:
+//  *         description: No matching program found for this computer.
+//  *       500:
+//  *         description: Internal server error.
+//  */
+// router.delete("/computers/deleteProgramByComputerName", computerController.deleteProgramByComputerName);
 
 
-/**
- * @swagger
- * /computers/delete/{computerName}:
- *   delete:
- *     summary: Delete a computer and all related inventory data
- *     description: Deletes a computer and all related child table data using ON DELETE CASCADE, including programs, network adapters, RAM, CPUs, batteries, storage drives, GPUs, printers, and external displays.
- *     tags:
- *       - Computers
- *     parameters:
- *       - in: path
- *         name: computerName
- *         required: true
- *         schema:
- *           type: string
- *         example: DEV006
- *         description: The computer name to delete.
- *     responses:
- *       200:
- *         description: Computer deleted successfully.
- *       400:
- *         description: Missing or invalid computerName.
- *       404:
- *         description: Computer not found.
- *       500:
- *         description: Internal server error.
- */
-router.delete("/computers/delete/:computerName", computerController.deleteComputer);
+// /**
+//  * @swagger
+//  * /computers/delete/{computerName}:
+//  *   delete:
+//  *     summary: Delete a computer and all related inventory data
+//  *     description: Deletes a computer and all related child table data using ON DELETE CASCADE, including programs, network adapters, RAM, CPUs, batteries, storage drives, GPUs, printers, and external displays.
+//  *     tags:
+//  *       - Computers
+//  *     parameters:
+//  *       - in: path
+//  *         name: computerName
+//  *         required: true
+//  *         schema:
+//  *           type: string
+//  *         example: DEV006
+//  *         description: The computer name to delete.
+//  *     responses:
+//  *       200:
+//  *         description: Computer deleted successfully.
+//  *       400:
+//  *         description: Missing or invalid computerName.
+//  *       404:
+//  *         description: Computer not found.
+//  *       500:
+//  *         description: Internal server error.
+//  */
+// router.delete("/computers/delete/:computerName", computerController.deleteComputer);
 
-/**
- * @swagger
- * /computers/{computerName}/details:
- *   get:
- *     summary: Get full inventory details by computer name
- *     description: Returns the computer information and all related child table inventory data for the specified computer, including programs, network adapters, RAM, batteries, storage drives, external displays, GPUs, CPUs, and printers. Internal database id fields are excluded from the response.
- *     tags:
- *       - Computers
- *     parameters:
- *       - in: path
- *         name: computerName
- *         required: true
- *         schema:
- *           type: string
- *         example: DEV006
- *         description: The computer name.
- *     responses:
- *       200:
- *         description: Successfully retrieved full computer inventory details.
- *       400:
- *         description: Missing or invalid computerName.
- *       404:
- *         description: Computer not found.
- *       500:
- *         description: Internal server error.
- */
-router.get("/computers/:computerName/details", computerController.findComputerDetailsByComputerName);
-
-
-/**
- * @swagger
- * /computers/{computerName}:
- *   get:
- *     summary: Get computer details by computer name
- *     description: Returns a single computer's information from the Computers table. Internal database id is excluded from the response.
- *     tags:
- *       - Computers
- *     parameters:
- *       - in: path
- *         name: computerName
- *         required: true
- *         schema:
- *           type: string
- *         example: DEV006
- *         description: The computer name.
- *     responses:
- *       200:
- *         description: Successfully retrieved computer details.
- *       400:
- *         description: Missing or invalid computerName.
- *       404:
- *         description: Computer not found.
- *       500:
- *         description: Internal server error.
- */
-router.get("/computers/:computerName", computerController.findByComputerName);
-// use path variable -> req.params
+// /**
+//  * @swagger
+//  * /computers/{computerName}/details:
+//  *   get:
+//  *     summary: Get full inventory details by computer name
+//  *     description: Returns the computer information and all related child table inventory data for the specified computer, including programs, network adapters, RAM, batteries, storage drives, external displays, GPUs, CPUs, and printers. Internal database id fields are excluded from the response.
+//  *     tags:
+//  *       - Computers
+//  *     parameters:
+//  *       - in: path
+//  *         name: computerName
+//  *         required: true
+//  *         schema:
+//  *           type: string
+//  *         example: DEV006
+//  *         description: The computer name.
+//  *     responses:
+//  *       200:
+//  *         description: Successfully retrieved full computer inventory details.
+//  *       400:
+//  *         description: Missing or invalid computerName.
+//  *       404:
+//  *         description: Computer not found.
+//  *       500:
+//  *         description: Internal server error.
+//  */
+// router.get("/computers/:computerName/details", computerController.findComputerDetailsByComputerName);
 
 
+// /**
+//  * @swagger
+//  * /computers/{computerName}:
+//  *   get:
+//  *     summary: Get computer details by computer name
+//  *     description: Returns a single computer's information from the Computers table. Internal database id is excluded from the response.
+//  *     tags:
+//  *       - Computers
+//  *     parameters:
+//  *       - in: path
+//  *         name: computerName
+//  *         required: true
+//  *         schema:
+//  *           type: string
+//  *         example: DEV006
+//  *         description: The computer name.
+//  *     responses:
+//  *       200:
+//  *         description: Successfully retrieved computer details.
+//  *       400:
+//  *         description: Missing or invalid computerName.
+//  *       404:
+//  *         description: Computer not found.
+//  *       500:
+//  *         description: Internal server error.
+//  */
+// router.get("/computers/:computerName", computerController.findByComputerName);
+// // use path variable -> req.params
 
-/**
- * @swagger
- * /programs/{programName}/computers:
- *   get:
- *     summary: Get computers by program name
- *     description: Returns a list of computer names that have the specified program installed, ordered alphabetically by computer name.
- *     tags:
- *       - Computers
- *     parameters:
- *       - in: path
- *         name: programName
- *         required: true
- *         schema:
- *           type: string
- *         example: Google Chrome
- *         description: The installed program name.
- *     responses:
- *       200:
- *         description: Successfully retrieved computer names.
- *       400:
- *         description: Missing or invalid programName.
- *       404:
- *         description: No computers found for this program.
- *       500:
- *         description: Internal server error.
- */
-router.get("/programs/:programName/computers", computerController.findComputersByProgramName);
+
+
+// /**
+//  * @swagger
+//  * /programs/{programName}/computers:
+//  *   get:
+//  *     summary: Get computers by program name
+//  *     description: Returns a list of computer names that have the specified program installed, ordered alphabetically by computer name.
+//  *     tags:
+//  *       - Computers
+//  *     parameters:
+//  *       - in: path
+//  *         name: programName
+//  *         required: true
+//  *         schema:
+//  *           type: string
+//  *         example: Google Chrome
+//  *         description: The installed program name.
+//  *     responses:
+//  *       200:
+//  *         description: Successfully retrieved computer names.
+//  *       400:
+//  *         description: Missing or invalid programName.
+//  *       404:
+//  *         description: No computers found for this program.
+//  *       500:
+//  *         description: Internal server error.
+//  */
+// router.get("/programs/:programName/computers", computerController.findComputersByProgramName);
 /*
 
 1. Path Variable → req.params

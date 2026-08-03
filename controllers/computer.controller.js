@@ -6,13 +6,7 @@ async function getAllComputers(req, res) {
             SELECT * FROM Computers
         `);
         
-        const cleanRows = rows.map(row => {
-            const {id, ...cleanRow} = row;
-            return cleanRow;
-        });
-        
-        res.status(200).json(cleanRows);
-        // usually auto set to status 200, but should specific so it is more clear.
+        res.status(200).json(rows);
 
     } catch (error) {
 
@@ -23,166 +17,166 @@ async function getAllComputers(req, res) {
     }
 }
 
-async function findByComputerName(req, res) {
-    try {
+// async function findByComputerName(req, res) {
+//     try {
 
-        const computerName = req.params.computerName;
+//         const computerName = req.params.computerName;
 
-        if (!computerName || computerName.trim() === "") {
-            return res.status(400).json({ // sends 400 response, and stops function execution
-                // Status 400 (Bad Request) means: The client sent invalid input.
-                message: "computerName is required"
-            });
-        }
+//         if (!computerName || computerName.trim() === "") {
+//             return res.status(400).json({ // sends 400 response, and stops function execution
+//                 // Status 400 (Bad Request) means: The client sent invalid input.
+//                 message: "computerName is required"
+//             });
+//         }
         
 
-        const [rows] = await db.query(`
-            SELECT * FROM Computers WHERE 
-            computer_name = ?
-            `, [computerName]);
+//         const [rows] = await db.query(`
+//             SELECT * FROM Computers WHERE 
+//             computer_name = ?
+//             `, [computerName]);
         
 
-        const row = rows[0];
+//         const row = rows[0];
 
-        // if no computer found
-        if (!row) {
-            return res.status(404).json({
-                message: "Computer not found"
-            });
-        }
+//         // if no computer found
+//         if (!row) {
+//             return res.status(404).json({
+//                 message: "Computer not found"
+//             });
+//         }
 
-        const {id, ...computer} = row;
+//         const {id, ...computer} = row;
 
-        /*
-        If no rows exist: rows = [], Then: rows[0], becomes: undefined
-        */
+//         /*
+//         If no rows exist: rows = [], Then: rows[0], becomes: undefined
+//         */
 
-        res.status(200).json(computer);
+//         res.status(200).json(computer);
 
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to get computer",
-            error: error.message
-        });
-    }
-}
+//     } catch (error) {
+//         res.status(500).json({
+//             message: "Failed to get computer",
+//             error: error.message
+//         });
+//     }
+// }
 
 // find computer details and all related child table data
-async function findComputerDetailsByComputerName(req, res) {
-    try {
-        const computerName = req.params.computerName;
+// async function findComputerDetailsByComputerName(req, res) {
+//     try {
+//         const computerName = req.params.computerName;
 
 
-        if (!computerName || computerName.trim() === "") {
-            return res.status(400).json({ // sends 400 response, and stops function execution
-                // Status 400 (Bad Request) means: The client sent invalid input.
-                message: "computerName is required"
-            });
-        }
+//         if (!computerName || computerName.trim() === "") {
+//             return res.status(400).json({ // sends 400 response, and stops function execution
+//                 // Status 400 (Bad Request) means: The client sent invalid input.
+//                 message: "computerName is required"
+//             });
+//         }
 
-        const [computerRows] = await db.query(`
-            SELECT *
-            FROM Computers
-            WHERE computer_name = ?
-            `, [computerName]);
+//         const [computerRows] = await db.query(`
+//             SELECT *
+//             FROM Computers
+//             WHERE computer_name = ?
+//             `, [computerName]);
         
-        // if computer not found
-        if (computerRows.length === 0) {
-            return res.status(404).json({
-                message: "Computer not found"
-            });
-        }
+//         // if computer not found
+//         if (computerRows.length === 0) {
+//             return res.status(404).json({
+//                 message: "Computer not found"
+//             });
+//         }
 
-        /*
-        query can return many rows(one row in this query):
+//         /*
+//         query can return many rows(one row in this query):
 
-        computerRows = [
-            {
-                id: 9,
-                computer_name: "DEV006",
-                brand: "ASUS",
-                model: "TUF A15"
-            }
-        ]
-        */
+//         computerRows = [
+//             {
+//                 id: 9,
+//                 computer_name: "DEV006",
+//                 brand: "ASUS",
+//                 model: "TUF A15"
+//             }
+//         ]
+//         */
 
-        // get json from the query rows
-        const computer = computerRows[0];
+//         // get json from the query rows
+//         const computer = computerRows[0];
 
-        // object destructuring with rest syntax
-        const {id, ...computerData} = computer;
+//         // object destructuring with rest syntax
+//         const {id, ...computerData} = computer;
 
-        /*
+//         /*
 
-        suppose:
+//         suppose:
 
-        const computer = {
-            id: 5,
-            computer_name: "DEV006",
-            brand: "ASUS",
-            os: "Windows 11"
-        };
+//         const computer = {
+//             id: 5,
+//             computer_name: "DEV006",
+//             brand: "ASUS",
+//             os: "Windows 11"
+//         };
 
-        Take id out of computer.
-        Put everything else into computerData.
-        get:
+//         Take id out of computer.
+//         Put everything else into computerData.
+//         get:
 
-        id = 5
+//         id = 5
 
-        and:
+//         and:
 
-        computerData = {
-            computer_name: "DEV006",
-            brand: "ASUS",
-            os: "Windows 11"
-        }
-        */
+//         computerData = {
+//             computer_name: "DEV006",
+//             brand: "ASUS",
+//             os: "Windows 11"
+//         }
+//         */
 
 
 
-        // list all childTables
-        const childTables = [
-            "Programs",
-            "network_adapters",
-            "Rams",
-            "Batteries",
-            "Storages",
-            "external_displays",
-            "Gpus",
-            "Cpus",
-            "Printers"
-        ];
+//         // list all childTables
+//         const childTables = [
+//             "Programs",
+//             "network_adapters",
+//             "Rams",
+//             "Batteries",
+//             "Storages",
+//             "external_displays",
+//             "Gpus",
+//             "Cpus",
+//             "Printers"
+//         ];
 
-        const results = {
-            computer: computerData
-        };
+//         const results = {
+//             computer: computerData
+//         };
 
-        // For each child table, get all rows that belong to this computer, clean the rows, then store them in results.
-        for (const tableName of childTables) {
-            const [rows] = await db.query(`
-                SELECT *
-                FROM ${tableName}
-                WHERE computer_id = ?
-                `, [id]);
+//         // For each child table, get all rows that belong to this computer, clean the rows, then store them in results.
+//         for (const tableName of childTables) {
+//             const [rows] = await db.query(`
+//                 SELECT *
+//                 FROM ${tableName}
+//                 WHERE computer_id = ?
+//                 `, [id]);
             
-            // The map method returns a brand new transformed array
-            results[tableName] = rows.map(row => {
-                const {id, computer_id, ...cleanRow} = row;
-                return cleanRow; // transforms each row into cleanRow without id and computer_id
-                // for multiple map statements use return
-            });
+//             // The map method returns a brand new transformed array
+//             results[tableName] = rows.map(row => {
+//                 const {id, computer_id, ...cleanRow} = row;
+//                 return cleanRow; // transforms each row into cleanRow without id and computer_id
+//                 // for multiple map statements use return
+//             });
 
-        }
+//         }
 
 
-        res.status(200).json(results);
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to get computer details",
-            error: error.message
-        });
-    }
-}
+//         res.status(200).json(results);
+//     } catch (error) {
+//         res.status(500).json({
+//             message: "Failed to get computer details",
+//             error: error.message
+//         });
+//     }
+// }
 
 // async function searchComputers(req, res) {
 //     try {
@@ -1566,193 +1560,193 @@ async function saveComputer(req, res) {
 }
 
 
-async function deleteComputer(req, res) {
-    try {
-        const computerName = req.params.computerName;
+// async function deleteComputer(req, res) {
+//     try {
+//         const computerName = req.params.computerName;
         
-        if (!computerName || computerName.trim() === "") {
-            return res.status(400).json({
-                message: "computerName is required"
-            });
-        }
+//         if (!computerName || computerName.trim() === "") {
+//             return res.status(400).json({
+//                 message: "computerName is required"
+//             });
+//         }
 
-        const [result] = await db.query(`
-            DELETE 
-            FROM Computers
-            WHERE computer_name = ?
-            `, [computerName]);
-        // Delete child tables rows before parent tables rows
-        // But here we have ON DELETE CASCADE for the child tables, so we can delete immediately.
+//         const [result] = await db.query(`
+//             DELETE 
+//             FROM Computers
+//             WHERE computer_name = ?
+//             `, [computerName]);
+//         // Delete child tables rows before parent tables rows
+//         // But here we have ON DELETE CASCADE for the child tables, so we can delete immediately.
 
-        /*
-        result is NOT an array of rows, it is an object like:
-        {
-            affectedRows: 1,
-            warningStatus: 0,
-            ...
-        }
-        */
+//         /*
+//         result is NOT an array of rows, it is an object like:
+//         {
+//             affectedRows: 1,
+//             warningStatus: 0,
+//             ...
+//         }
+//         */
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Computer not found"
-            });
-        }
+//         if (result.affectedRows === 0) {
+//             return res.status(404).json({
+//                 message: "Computer not found"
+//             });
+//         }
 
-        res.status(200).json({
-            message: "Computer deleted successfully"
-        });
-    } catch(error) {
-        res.status(500).json({
-            message: "Failed to delete computer",
-            error: error.message
-        });
-    }
-}
+//         res.status(200).json({
+//             message: "Computer deleted successfully"
+//         });
+//     } catch(error) {
+//         res.status(500).json({
+//             message: "Failed to delete computer",
+//             error: error.message
+//         });
+//     }
+// }
 
-async function deleteProgramByComputerName(req, res) {
-    try {
+// async function deleteProgramByComputerName(req, res) {
+//     try {
 
-        const {
-            computer_name,
-            program
-        } = req.body;
+//         const {
+//             computer_name,
+//             program
+//         } = req.body;
 
-        // if there is no computer_name/program in the JSON field it will become undefined
-        if (!computer_name || computer_name.trim() === "") {
-            return res.status(400).json({
-                message: "computer_name is required"
-            });
-        }
+//         // if there is no computer_name/program in the JSON field it will become undefined
+//         if (!computer_name || computer_name.trim() === "") {
+//             return res.status(400).json({
+//                 message: "computer_name is required"
+//             });
+//         }
 
-        if (!program || program.trim() === "") {
-            return res.status(400).json({
-                message: "program is required"
-            });
-        }
+//         if (!program || program.trim() === "") {
+//             return res.status(400).json({
+//                 message: "program is required"
+//             });
+//         }
 
-        const [result] = await db.query(`
-            DELETE p FROM Programs p
-            JOIN Computers c ON c.id = p.computer_id
-            WHERE c.computer_name = ? AND p.program_name = ?
-            `, [computer_name, program]);
+//         const [result] = await db.query(`
+//             DELETE p FROM Programs p
+//             JOIN Computers c ON c.id = p.computer_id
+//             WHERE c.computer_name = ? AND p.program_name = ?
+//             `, [computer_name, program]);
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "No matching program found for this computer"
-            });
-        }
+//         if (result.affectedRows === 0) {
+//             return res.status(404).json({
+//                 message: "No matching program found for this computer"
+//             });
+//         }
 
-        res.status(200).json({
-            message: "Program deleted successfully"
-        });
-    } catch(error) {
-        res.status(500).json({
-            message: "Failed to delete program",
-            error: error.message
-        });
-    }
-}
+//         res.status(200).json({
+//             message: "Program deleted successfully"
+//         });
+//     } catch(error) {
+//         res.status(500).json({
+//             message: "Failed to delete program",
+//             error: error.message
+//         });
+//     }
+// }
 
-async function insertOneProgram(req, res) {
-    try {
+// async function insertOneProgram(req, res) {
+//     try {
 
-        const {
-            computer_name,
-            program
-        } = req.body;
+//         const {
+//             computer_name,
+//             program
+//         } = req.body;
 
-        if (!computer_name || computer_name.trim() === "") {
-            return res.status(400).json({
-                message: "computer_name is required"
-            });
-        }
+//         if (!computer_name || computer_name.trim() === "") {
+//             return res.status(400).json({
+//                 message: "computer_name is required"
+//             });
+//         }
 
-        if (!program || program.trim() === "") {
-            return res.status(400).json({
-                message: "program is required"
-            });
-        }
+//         if (!program || program.trim() === "") {
+//             return res.status(400).json({
+//                 message: "program is required"
+//             });
+//         }
 
-        const [rows] = await db.query(`
-            SELECT id FROM Computers
-            WHERE computer_name = ?
-            `, [computer_name]);
+//         const [rows] = await db.query(`
+//             SELECT id FROM Computers
+//             WHERE computer_name = ?
+//             `, [computer_name]);
 
-        const row = rows[0]; // gets the first object in the row array
+//         const row = rows[0]; // gets the first object in the row array
         
-        // if no first object = row = undefined = no computer found
-        if (!row) {
+//         // if no first object = row = undefined = no computer found
+//         if (!row) {
 
-            return res.status(404).json({
-                message: "Computer not found"
-            });
-        }
+//             return res.status(404).json({
+//                 message: "Computer not found"
+//             });
+//         }
 
-        const computer_id = row.id;
+//         const computer_id = row.id;
 
 
-        const [result] = await db.query(`
-            INSERT INTO Programs (computer_id,
-            program_name)
-            VALUES (?, ?)
-            `, [computer_id, program]);
+//         const [result] = await db.query(`
+//             INSERT INTO Programs (computer_id,
+//             program_name)
+//             VALUES (?, ?)
+//             `, [computer_id, program]);
 
-        res.status(201).json({
-            message: "Program inserted successfully"
-        });
-    } catch(error) {
-        res.status(500).json({
-            message: "Failed to insert program",
-            error: error.message
-        });
-    }
-}
+//         res.status(201).json({
+//             message: "Program inserted successfully"
+//         });
+//     } catch(error) {
+//         res.status(500).json({
+//             message: "Failed to insert program",
+//             error: error.message
+//         });
+//     }
+// }
 
-async function findComputersByProgramName(req, res) {
-    try {
-        const programName = req.params.programName;
+// async function findComputersByProgramName(req, res) {
+//     try {
+//         const programName = req.params.programName;
 
-        if (!programName || programName.trim() === "") {
-            return res.status(400).json({
-                message: "program is required"
-            });
-        }
+//         if (!programName || programName.trim() === "") {
+//             return res.status(400).json({
+//                 message: "program is required"
+//             });
+//         }
 
-        const [computers] = await db.query(`
-            SELECT c.computer_name
-            FROM Computers c
-            JOIN Programs p
-                ON p.computer_id = c.id
-            WHERE p.program_name = ?
-            ORDER BY c.computer_name ASC
-            `, [programName]);
+//         const [computers] = await db.query(`
+//             SELECT c.computer_name
+//             FROM Computers c
+//             JOIN Programs p
+//                 ON p.computer_id = c.id
+//             WHERE p.program_name = ?
+//             ORDER BY c.computer_name ASC
+//             `, [programName]);
 
-        if (computers.length === 0) {
-            return res.status(404).json({
-                message: "No computers found for this program"
-            })
-        }
+//         if (computers.length === 0) {
+//             return res.status(404).json({
+//                 message: "No computers found for this program"
+//             })
+//         }
 
-        res.status(200).json(computers);
-    } catch(error) {
-        res.status(500).json({
-            message: "Failed to get computers by program name",
-            error: error.message
-        });
-    }
-}
+//         res.status(200).json(computers);
+//     } catch(error) {
+//         res.status(500).json({
+//             message: "Failed to get computers by program name",
+//             error: error.message
+//         });
+//     }
+// }
 
 module.exports = {
     getAllComputers,
-    findByComputerName,
-    findComputerDetailsByComputerName,
+    // findByComputerName,
+    // findComputerDetailsByComputerName,
     // searchComputers,
-    saveComputer,
-    deleteComputer,
-    deleteProgramByComputerName,
-    insertOneProgram,
-    findComputersByProgramName
+    saveComputer
+    // deleteComputer,
+    // deleteProgramByComputerName,
+    // insertOneProgram,
+    // findComputersByProgramName
 };
 
 /*
