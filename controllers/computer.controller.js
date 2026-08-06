@@ -17,6 +17,98 @@ async function getAllComputers(req, res) {
     }
 }
 
+async function updateComputer(req, res) {
+    try {
+        const serialNo = req.params.serialNo; // gets the path variable
+
+        if (!serialNo || serialNo.trim() === "") {
+            return res.status(400).json({
+                message: "serialNo is required"
+            });
+        }
+
+        const [computers] = await db.query(
+            `
+            SELECT id
+            FROM Computers
+            WHERE serial_no = ?
+            `,
+            [serialNo]
+        );
+
+        if (computers.length === 0) {
+            return res.status(404).json({
+                message: "Computer not found"
+            });
+        }
+
+        // Frontend will send every computers field in the computerDialog formData.
+        // but we will only update editable fields into the database.
+        const {
+            dept,
+            spec_remark, 
+            status,
+            status_remark,
+            location,
+            asset,
+            purchase_date,
+            warranty_date,
+            remark,
+            remark2
+        } = req.body; // object destructuring, to extract input from frontend
+        // into variables
+
+
+        const [result] = await db.query(
+            `
+            UPDATE Computers
+            SET
+                dept = ?,
+                spec_remark = ?,
+                status = ?,
+                status_remark = ?,
+                location = ?,
+                asset = ?,
+                purchase_date = ?,
+                warranty_date = ?,
+                remark = ?,
+                remark2 = ?
+            WHERE serial_no = ?
+            `,
+            [
+                dept,
+                spec_remark,
+                status,
+                status_remark,
+                location,
+                asset,
+                purchase_date,
+                warranty_date,
+                remark,
+                remark2,
+                serialNo
+            ]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Computer not found"
+            });
+        }
+
+        res.status(200).json({
+            message: "Computer updated successfully"
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Failed to update computer",
+            error: error.message
+        });
+    }
+}
+
 // async function findByComputerName(req, res) {
 //     try {
 
@@ -1742,7 +1834,8 @@ module.exports = {
     // findByComputerName,
     // findComputerDetailsByComputerName,
     // searchComputers,
-    saveComputer
+    saveComputer,
+    updateComputer
     // deleteComputer,
     // deleteProgramByComputerName,
     // insertOneProgram,

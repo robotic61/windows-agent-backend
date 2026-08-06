@@ -669,6 +669,157 @@ router.get("/computers", computerController.getAllComputers);
  */
 router.post("/computers", computerController.saveComputer);
 
+
+/**
+ * @swagger
+ * /computers/{serialNo}:
+ *   put:
+ *     summary: Update editable computer information
+ *     description: |
+ *       Updates the editable fields of an existing computer.
+ *
+ *       The computer is identified by its unique serial number.
+ *
+ *       Only the following fields can be updated:
+ *       - dept
+ *       - spec_remark
+ *       - status
+ *       - status_remark
+ *       - location
+ *       - asset
+ *       - purchase_date
+ *       - warranty_date
+ *       - remark
+ *       - remark2
+ *
+ *       All other computer information such as computer_name, serial_no,
+ *       model, brand, operating system, CPU, RAM, storage, and other
+ *       hardware information cannot be updated through this endpoint.
+ *     tags:
+ *       - Computers
+ *     parameters:
+ *       - in: path
+ *         name: serialNo
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Unique serial number of the computer.
+ *         example: DEVPC0006
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               dept:
+ *                 type: integer
+ *                 nullable: true
+ *                 example: 18
+ *               spec_remark:
+ *                 type: string
+ *                 nullable: true
+ *                 example: Development workstation
+ *               status:
+ *                 type: string
+ *                 nullable: true
+ *                 example: In Use
+ *               status_remark:
+ *                 type: string
+ *                 nullable: true
+ *                 example: Assigned to John Smith
+ *               location:
+ *                 type: string
+ *                 nullable: true
+ *                 example: IT Office
+ *               asset:
+ *                 type: string
+ *                 nullable: true
+ *                 example: ASSET-0006
+ *               purchase_date:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *                 example: "2025-04-15"
+ *               warranty_date:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *                 example: "2028-04-15"
+ *               remark:
+ *                 type: string
+ *                 nullable: true
+ *                 example: Updated during annual audit
+ *               remark2:
+ *                 type: string
+ *                 nullable: true
+ *                 example: Reserved for software team
+ *           example:
+ *             dept: 18
+ *             spec_remark: Development workstation
+ *             status: In Use
+ *             status_remark: Assigned to John Smith
+ *             location: IT Office
+ *             asset: ASSET-0006
+ *             purchase_date: "2025-04-15"
+ *             warranty_date: "2028-04-15"
+ *             remark: Updated during annual audit
+ *             remark2: Reserved for software team
+ *     responses:
+ *       200:
+ *         description: Computer updated successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Computer updated successfully
+ *       400:
+ *         description: Invalid request.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             examples:
+ *               missingSerialNo:
+ *                 summary: Missing serial number
+ *                 value:
+ *                   message: serialNo is required
+ *       404:
+ *         description: Computer not found.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Computer not found
+ *       500:
+ *         description: Internal server error.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Failed to update computer
+ *                 error:
+ *                   type: string
+ *                   example: Database error message
+ */
+router.put("/computers/:serialNo", computerController.updateComputer);
+// PUT /computers/TEST-COMPUTER-0001 will call updateComputer
+// PUT = Because this endpoint updates an existing computer record.
+
+
+
 // /**
 //  * @swagger
 //  * /computers/search:
