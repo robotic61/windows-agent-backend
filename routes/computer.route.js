@@ -819,278 +819,48 @@ router.put("/computers/:serialNo", computerController.updateComputer);
 // PUT = Because this endpoint updates an existing computer record.
 
 
+// 1. Path Variable → req.params
 
-// /**
-//  * @swagger
-//  * /computers/search:
-//  *   get:
-//  *     summary: Search computers by name
-//  *     description: Returns computer names that partially match the keyword.
-//  *     tags:
-//  *       - Computers
-//  *     parameters:
-//  *       - in: query
-//  *         name: keyword
-//  *         required: true
-//  *         schema:
-//  *           type: string
-//  *         example: Intern
-//  *         description: Computer name keyword to search for.
-//  *     responses:
-//  *       200:
-//  *         description: Successfully retrieved matching computers.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.get("/computers/search", computerController.searchComputers);
-// get all computer names in frontend and then filter at front end
-// put non path variable api before path variable api, to avoid ex:
-// /computers/search could accidentally be treated as: /computers/:computerName
-// where computerName = "search".
+// URL:
+
+// /computers/Intern-user
+
+// Route:
+
+// router.get("/computers/:computerName", ...)
+
+// Access value:
+
+// req.params.computerName
+
+// Result:
+
+// "Intern-user"
+
+// Very similar to Spring Boot:
+
+// @PathVariable
 
 
+// 2. Query Parameter (?) → req.query
 
+// URL:
 
+// /computer?computerName=Intern-user
 
-// /**
-//  * @swagger
-//  * /computers/insertOneProgram:
-//  *   post:
-//  *     summary: Insert one program for a computer
-//  *     description: Inserts a program into the Programs table by using the computer name to find the related computer ID.
-//  *     tags:
-//  *       - Computers
-//  *     requestBody:
-//  *       required: true
-//  *       content:
-//  *         application/json:
-//  *           schema:
-//  *             type: object
-//  *             required:
-//  *               - computer_name
-//  *               - program
-//  *             properties:
-//  *               computer_name:
-//  *                 type: string
-//  *                 example: DEV006
-//  *               program:
-//  *                 type: string
-//  *                 example: Docker Desktop
-//  *           example:
-//  *             computer_name: DEV006
-//  *             program: Docker Desktop
-//  *     responses:
-//  *       201:
-//  *         description: Program inserted successfully.
-//  *       400:
-//  *         description: Missing or invalid computer_name or program.
-//  *       404:
-//  *         description: Computer not found.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.post("/computers/insertOneProgram", computerController.insertOneProgram);
+// Access value:
 
+// req.query.computerName
 
-// /**
-//  * @swagger
-//  * /computers/deleteProgramByComputerName:
-//  *   delete:
-//  *     summary: Delete one program from a computer
-//  *     description: Deletes a specific program belonging to a specified computer.
-//  *     tags:
-//  *       - Computers
-//  *     requestBody:
-//  *       required: true
-//  *       content:
-//  *         application/json:
-//  *           schema:
-//  *             type: object
-//  *             required:
-//  *               - computer_name
-//  *               - program
-//  *             properties:
-//  *               computer_name:
-//  *                 type: string
-//  *                 example: DEV006
-//  *               program:
-//  *                 type: string
-//  *                 example: Docker Desktop
-//  *           example:
-//  *             computer_name: DEV006
-//  *             program: Docker Desktop
-//  *     responses:
-//  *       200:
-//  *         description: Program deleted successfully.
-//  *       400:
-//  *         description: Missing or invalid computer_name or program.
-//  *       404:
-//  *         description: No matching program found for this computer.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.delete("/computers/deleteProgramByComputerName", computerController.deleteProgramByComputerName);
+// Result:
 
+// "Intern-user"
 
-// /**
-//  * @swagger
-//  * /computers/delete/{computerName}:
-//  *   delete:
-//  *     summary: Delete a computer and all related inventory data
-//  *     description: Deletes a computer and all related child table data using ON DELETE CASCADE, including programs, network adapters, RAM, CPUs, batteries, storage drives, GPUs, printers, and external displays.
-//  *     tags:
-//  *       - Computers
-//  *     parameters:
-//  *       - in: path
-//  *         name: computerName
-//  *         required: true
-//  *         schema:
-//  *           type: string
-//  *         example: DEV006
-//  *         description: The computer name to delete.
-//  *     responses:
-//  *       200:
-//  *         description: Computer deleted successfully.
-//  *       400:
-//  *         description: Missing or invalid computerName.
-//  *       404:
-//  *         description: Computer not found.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.delete("/computers/delete/:computerName", computerController.deleteComputer);
+// Very similar to Spring Boot:
 
-// /**
-//  * @swagger
-//  * /computers/{computerName}/details:
-//  *   get:
-//  *     summary: Get full inventory details by computer name
-//  *     description: Returns the computer information and all related child table inventory data for the specified computer, including programs, network adapters, RAM, batteries, storage drives, external displays, GPUs, CPUs, and printers. Internal database id fields are excluded from the response.
-//  *     tags:
-//  *       - Computers
-//  *     parameters:
-//  *       - in: path
-//  *         name: computerName
-//  *         required: true
-//  *         schema:
-//  *           type: string
-//  *         example: DEV006
-//  *         description: The computer name.
-//  *     responses:
-//  *       200:
-//  *         description: Successfully retrieved full computer inventory details.
-//  *       400:
-//  *         description: Missing or invalid computerName.
-//  *       404:
-//  *         description: Computer not found.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.get("/computers/:computerName/details", computerController.findComputerDetailsByComputerName);
+// @RequestParam
 
-
-// /**
-//  * @swagger
-//  * /computers/{computerName}:
-//  *   get:
-//  *     summary: Get computer details by computer name
-//  *     description: Returns a single computer's information from the Computers table. Internal database id is excluded from the response.
-//  *     tags:
-//  *       - Computers
-//  *     parameters:
-//  *       - in: path
-//  *         name: computerName
-//  *         required: true
-//  *         schema:
-//  *           type: string
-//  *         example: DEV006
-//  *         description: The computer name.
-//  *     responses:
-//  *       200:
-//  *         description: Successfully retrieved computer details.
-//  *       400:
-//  *         description: Missing or invalid computerName.
-//  *       404:
-//  *         description: Computer not found.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.get("/computers/:computerName", computerController.findByComputerName);
-// // use path variable -> req.params
-
-
-
-// /**
-//  * @swagger
-//  * /programs/{programName}/computers:
-//  *   get:
-//  *     summary: Get computers by program name
-//  *     description: Returns a list of computer names that have the specified program installed, ordered alphabetically by computer name.
-//  *     tags:
-//  *       - Computers
-//  *     parameters:
-//  *       - in: path
-//  *         name: programName
-//  *         required: true
-//  *         schema:
-//  *           type: string
-//  *         example: Google Chrome
-//  *         description: The installed program name.
-//  *     responses:
-//  *       200:
-//  *         description: Successfully retrieved computer names.
-//  *       400:
-//  *         description: Missing or invalid programName.
-//  *       404:
-//  *         description: No computers found for this program.
-//  *       500:
-//  *         description: Internal server error.
-//  */
-// router.get("/programs/:programName/computers", computerController.findComputersByProgramName);
-/*
-
-1. Path Variable → req.params
-
-URL:
-
-/computers/Intern-user
-
-Route:
-
-router.get("/computers/:computerName", ...)
-
-Access value:
-
-req.params.computerName
-
-Result:
-
-"Intern-user"
-
-Very similar to Spring Boot:
-
-@PathVariable
-
-
-2. Query Parameter (?) → req.query
-
-URL:
-
-/computer?computerName=Intern-user
-
-Access value:
-
-req.query.computerName
-
-Result:
-
-"Intern-user"
-
-Very similar to Spring Boot:
-
-@RequestParam
-
-1. get by compter_name ✅
-2. input computer then show all program_name
-*/
+// 1. get by compter_name ✅
+// 2. input computer then show all program_name
+// */
 module.exports = router;

@@ -24,6 +24,22 @@ app.use(cors());
 
 app.use(express.json());
 
+/*
+Agent creates JavaScript/Python data
+        ↓
+Converts it to JSON
+        ↓
+HTTP request sends JSON text
+        ↓
+Express receives request
+        ↓
+express.json() parses JSON
+        ↓
+req.body becomes JavaScript object
+        ↓
+Controller uses req.body
+*/
+
 app.use(express.urlencoded({extended: true}));
 
 app.use(computerRoutes);
